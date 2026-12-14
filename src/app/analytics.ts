@@ -14,11 +14,6 @@
 //                     frame), long_frames (per cent of frames over 50 ms), quality (the sharpness level, 0 best).
 //   first_build       {seconds, item}: the first piece this visit placed by hand, and how long after the game appeared
 //   piece_refused     {reason, item}: a click that could not be done and why (the first 20 of a visit)
-//   building_earned   {role, grown}: a kind of building this browser had never seen, appearing after an
-//                     edit (grown: a "grow a town" made it, not the player's hand)
-//   building_unlocked {entry, role, group, built}: the player built one of the almanac's buildings by hand for the
-//                     first time ever (src/ui/unlock.ts; role is the entry's role, or its id when the dressing proves it;
-//                     built: how many they have built now)
 //   tutorial_shown    {step: place | undo, touch}: the tutorial hand came up (src/ui/tutorial.ts), once per step a visit
 //   tutorial_step     {step: placed | undone | moved-on | timed-out | rested, from, seconds, touch}: what the player
 //                     did about it (moved-on: built on instead of undoing; rested: left alone, put away for the visit)
@@ -40,8 +35,10 @@
 //   forum_nudge       {action: shown | post | later}: "Nice town! Share it with Global Village?" after ten pieces by hand (once a town)
 //   forum_away        {visits, likes, copies, comments}: "While you were away" shown on opening the game
 // Every event carries build, lang (the language the game is shown in, src/i18n), touch, and (for telling slow devices apart) gpu, cores and memory.
-// PostHog adds its own: $pageview, $pageleave, $web_vitals, clicks on the interface (autocapture), and session
-// replays (desktops only, and not slow ones, with the town in them).
+// PostHog adds its own: $pageview, $pageleave, $web_vitals, and session replays (desktops only, and not slow ones,
+// with the town in them). Clicks on the interface (autocapture, rage clicks) are not sent: they were half of all
+// events and ran the project past PostHog's free million a month (2026-12-12). Nor are building_earned and
+// building_unlocked any more (a building kind seen or built for the first time), cut for the same reason.
 //
 // A share link carries the whole town in the URL fragment (#t=...): it is cut from every URL sent.
 
@@ -61,7 +58,6 @@ const PING = 30;
 /** No input for this long and the clock stops (someone who walked away from an open tab). */
 const IDLE = 180;
 const SIZES = [10, 25, 50, 100, 250, 500, 1000];
-const ROLES_KEY = 'lc-analytics-roles';
 const SIZE_KEY = 'lc-analytics-size';
 
 let on = false;
@@ -188,6 +184,10 @@ export function startAnalytics(opts: { scenario: boolean; gpu?: string }): void 
           persistence: 'localStorage',
           person_profiles: 'always',
           respect_dnt: true,
+          // No click events (see the note at the top): the free million a month is kept for the game's own events.
+          autocapture: false,
+          rageclick: false,
+          capture_dead_clicks: false,
           before_send: scrub,
           // PostHog drops browsers that look automated; a test that asked for analytics wants its events.
           opt_out_useragent_filter: asked === 'on',
@@ -270,7 +270,6 @@ function ping(leaving: boolean): void {
 }
 
 // ── what the town has come to ────────────────────────────────────────────
-let seenRoles: Set<string> | null = null;
 let biggest = -1;
 
 /**
@@ -280,19 +279,8 @@ let biggest = -1;
 export function townShown(shape: ShapePlan, edited: boolean): void {
   if (!on) return;
   const store = storage();
-  if (seenRoles === null) {
-    seenRoles = new Set(store?.getItem(ROLES_KEY)?.split(',').filter(Boolean) ?? []);
-    biggest = Number(store?.getItem(SIZE_KEY)) || 0;
-  }
+  if (biggest < 0) biggest = Number(store?.getItem(SIZE_KEY)) || 0;
   const grown = growing();
-  let newRoles = false;
-  for (const { role } of shape.roles.values()) {
-    if (seenRoles.has(role)) continue;
-    seenRoles.add(role);
-    newRoles = true;
-    if (edited) track('building_earned', { role, grown });
-  }
-  if (newRoles) remember(ROLES_KEY, [...seenRoles].join(','));
   const blocks = shape.world.blocks.size;
   if (blocks > biggest) {
     if (edited) for (const size of SIZES) if (size > biggest && size <= blocks) track('town_grew', { blocks: size, grown });

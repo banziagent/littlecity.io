@@ -587,7 +587,6 @@ export function createInterface(host: InterfaceHost): Interface {
       const scale = STAR_PX / (perUnit * FEEDBACK.unlockStarSize);
       celebrate(view.stage, { ...(top && m.structure !== null ? { structure: m.structure } : {}), at, size: top?.size ?? 1, scale });
       unlockNotes.show(m.entry, at);
-      track('building_unlocked', { entry: m.entry.id, role: 'role' in m.entry.proof ? m.entry.proof.role : m.entry.id, group: m.entry.group, built: collector.built.size });
     }
     guide.collectionChanged();
     // Something new in the Almanac: its red dot is back until it is next opened.
