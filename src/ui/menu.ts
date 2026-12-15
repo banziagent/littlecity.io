@@ -67,6 +67,8 @@ export interface MenuActions {
   /** The raid (src/life/raid): raiders come on their own now and then. Left out of the menu when absent. */
   raiders?(): boolean;
   setRaiders?(on: boolean): void;
+  /** "What's new in 1.1" again (./whats-new.ts). Left out of the menu when absent. */
+  whatsNew?(): void;
   /** The language the game speaks: the one in use, and the player's choice of another. Left out of the menu when absent. */
   language?: { current(): Lang; choose(lang: Lang): void };
   /** A red dot on this row (src/ui/dots.ts): something in it not tried yet. Asked as the row is drawn. */
@@ -309,7 +311,9 @@ export function createMenu(actions: MenuActions): Menu {
       ...(rebuild ? [rebuild] : []),
       ...(raiders ? [raiders] : []),
       ...(stats ? [stats] : []),
-      ...(actions.language ? [el('div', { class: 'lc-menu-rule' }), item('language', 'language', t('Language'), showLanguages, true)] : []),
+      ...(actions.whatsNew || actions.language ? [el('div', { class: 'lc-menu-rule' })] : []),
+      ...(actions.whatsNew ? [item('whats-new', 'sparkle', t('What’s new'), actions.whatsNew)] : []),
+      ...(actions.language ? [item('language', 'language', t('Language'), showLanguages, true)] : []),
       // Phones only: Derek, 2026-11-25, wanted it in the menu there, not on the town.
       ...(isPhone()
         ? [

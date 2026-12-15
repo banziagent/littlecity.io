@@ -350,9 +350,12 @@ export function createForum(opts: ForumOptions): ForumController {
     post.el.querySelector<HTMLElement>('[data-forum="back"]')?.focus();
   };
 
-  const openPublish = (): void => {
+  const openPublish = (): boolean => {
     const town = opts.app.town();
-    if (town.visiting) return say(t('Make a copy first.'));
+    if (town.visiting) {
+      say(t('Make a copy first.'));
+      return false;
+    }
     dialogAlone = !isOpen();
     show();
     closeDialog();
@@ -362,6 +365,9 @@ export function createForum(opts: ForumOptions): ForumController {
       say,
       retake(done) {
         back.classList.add('lc-forum-retaking');
+        // In fly mode the eye flies again for these seconds (and the focus leaves the dialog, so keys fly).
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        opts.retaking?.(true);
         let left = RETAKE_SECONDS;
         const tick = (): void => {
           chip.textContent = t('Frame your town. The picture is taken in {n}…', { n: left });
@@ -373,11 +379,17 @@ export function createForum(opts: ForumOptions): ForumController {
           if (left > 0) return tick();
           clearInterval(timer);
           chip.setAttribute('hidden', '');
+          opts.retaking?.(false);
           done();
           back.classList.remove('lc-forum-retaking');
         }, 1000);
       },
       posted() {
+        // Posted from fly mode with the forum shut (the camera, P): straight back to flying, from the same eye.
+        if (dialogAlone && opts.app.flying?.()) {
+          dialogAlone = false;
+          return api_.close();
+        }
         closeDialog();
         closePost();
         dialogAlone = false;
@@ -395,6 +407,7 @@ export function createForum(opts: ForumOptions): ForumController {
     dialog = d.el;
     if (dialogAlone) panel.setAttribute('hidden', '');
     back.append(dialog);
+    return true;
   };
 
   const api_: ForumController = {
@@ -449,7 +462,7 @@ export function createForum(opts: ForumOptions): ForumController {
     },
     publish() {
       refreshPostMine();
-      openPublish();
+      return openPublish();
     },
     back() {
       if (!isOpen()) return false;

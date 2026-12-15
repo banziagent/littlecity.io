@@ -97,9 +97,10 @@ export function createPublishDialog(host: PublishHost): PublishDialog {
       await host.api.setName(nameOr(name.value));
       const said = caption.value.trim();
       const id = await host.api.publish({ code: town.code, caption: said, picture: picture!.full, thumb: picture!.thumb, parent: town.from });
-      track('post_published', { caption: said.length > 0, built_on: town.from !== null });
-      host.say(t('Posted'));
+      track('post_published', { caption: said.length > 0, built_on: town.from !== null, ...(host.app.flying?.() ? { from: 'fly' } : {}) });
+      // Posted first, then said: from fly mode the forum has shut by then, and the game's toast says it over the view.
       host.posted(id);
+      host.say(t('Posted'));
     } catch (e) {
       why.textContent = e instanceof ForumError ? e.text : t("Global Village can't be reached right now.");
       why.removeAttribute('hidden');

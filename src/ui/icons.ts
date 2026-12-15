@@ -368,6 +368,13 @@ const DRAWINGS: Record<string, string> = {
     `<path d="M22.6 21 L32.6 8.8 L42.6 20.8" stroke-width="2.4" stroke="${C.ink}"/>` +
     `<path stroke-width="1.6" d="M12.6 34.4 L12.6 28.6 L16.6 28.6 L16.6 33.8"/>` +
     `<path stroke-width="1.5" d="M29.6 21.4 L35.4 21.4 L35.4 26.4 L29.6 26.4 Z" fill="${C.glass}"/>`,
+  // A camera (fly mode's "Post this view"): the body in white, a pink button on top, the glass lens.
+  camera:
+    `<path d="M29.4 12.6 L29.6 9 L35.6 8.8 L35.8 12.6" fill="${C.pink}" stroke-width="1.8"/>` +
+    `<path d="M5.6 15.8 L15.4 15.4 L18.8 10.6 L28.6 10.4 L31.8 15.2 L42.2 15.4 L42 38.2 L5.8 38.4 Z" fill="${C.white}" stroke-width="2.4"/>` +
+    `<circle cx="24" cy="26.4" r="8" fill="${C.glass}" stroke-width="2.2"/>` +
+    `<path ${thin} d="M20.6 23.8 Q22 21.8 24.6 21.6"/>` +
+    `<circle cx="36.6" cy="20.6" r="1.6" fill="${C.ink}" stroke="none"/>`,
   // A heart: likes (Global Village), filled when the player has liked.
   heart:
     `<path d="M24 40.4 Q9.6 31 6.6 22.2 Q4.4 13.6 11.6 10.2 Q19 7.6 24 15.4 Q29 7.6 36.4 10.2 Q43.6 13.6 41.4 22.2 Q38.4 31 24 40.4 Z" fill="${C.red}" stroke-width="2.4"/>`,

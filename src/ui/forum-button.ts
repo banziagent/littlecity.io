@@ -84,6 +84,8 @@ export interface ForumAppHost {
    * counts a copy made from the banner or by building.
    */
   visit(post: PostTown, then: { back(): void; copied(): void }): string | null;
+  /** Fly mode is on (the picture is the fly eye's; posting says so, and a post from it goes back to flying). */
+  flying?(): boolean;
 }
 
 /** Everything the forum module is given. */
@@ -99,6 +101,8 @@ export interface ForumDeps {
   changed?(open: boolean): void;
   /** The copy-by-hand box for a link (the game's feedback.linkBox). */
   linkBox?(text: string, link: string): void;
+  /** Retake's free seconds began (true) or ended (false), the picture about to be taken again (fly mode flies, then stops). */
+  retaking?(on: boolean): void;
 }
 
 /** What the forum module (src/forum/sheet.ts) gives back. */
@@ -109,8 +113,8 @@ export interface ForumController {
   openPost(id: string): void;
   /** ?post=<id>: fetch the post and visit it straight away. */
   visitLink(id: string): void;
-  /** The Post my town dialog for the town on screen. */
-  publish(): void;
+  /** The Post my town dialog for the town on screen; false if it could not open (a town being visited: it says why). */
+  publish(): boolean;
   /** Closes what is open: a dialog, then a post, then the forum. True if anything was open. */
   back(): boolean;
   close(): void;
@@ -128,6 +132,8 @@ export interface ForumButtonOptions {
   /** For tests: fetch. */
   fetch?: typeof fetch;
   changed?(open: boolean): void;
+  /** Retake's free seconds began or ended (see ForumDeps). */
+  retaking?(on: boolean): void;
   /** Puts "while you were away" on screen (where the banners go); without it the card is never shown. */
   showAway?(card: HTMLElement, news: AwayNews): void;
 }
@@ -191,10 +197,12 @@ export interface ForumButton {
   readonly el: HTMLElement;
   readonly button: HTMLButtonElement;
   readonly isOpen: boolean;
-  open(tab?: ForumTab): void;
+  /** Opens the forum; the promise says whether it did (its code may not be fetched, offline). */
+  open(tab?: ForumTab): Promise<boolean>;
   openPost(id: string): void;
   visitLink(id: string): void;
-  publish(): void;
+  /** The Post my town dialog; the promise says whether it opened. */
+  publish(): Promise<boolean>;
   /** Escape: closes the innermost thing open; true if anything was. */
   back(): boolean;
   setBadge(n: number): void;
@@ -236,6 +244,7 @@ export function createForumButton(opts: ForumButtonOptions): ForumButton {
           ...(opts.linkBox ? { linkBox: opts.linkBox } : {}),
           setBadge: (n) => api.setBadge(n),
           ...(opts.changed ? { changed: opts.changed } : {}),
+          ...(opts.retaking ? { retaking: opts.retaking } : {}),
         });
         opts.parent.append(controller.el);
         return controller;
@@ -246,11 +255,12 @@ export function createForumButton(opts: ForumButtonOptions): ForumButton {
         opts.say(t("Global Village can't be reached right now."));
         return null;
       }));
-  const withForum = (run: (c: ForumController) => void): void => {
-    if (controller) run(controller);
-    else void load().then((c) => c && run(c));
+  /** Runs with the forum's module loaded; the promise is what `run` said, or false if it could not be loaded. */
+  const withForum = (run: (c: ForumController) => boolean | void): Promise<boolean> => {
+    if (controller) return Promise.resolve(run(controller) !== false);
+    return load().then((c) => (c ? run(c) !== false : false));
   };
-  button.addEventListener('click', () => withForum((c) => c.open()));
+  button.addEventListener('click', () => void withForum((c) => c.open()));
 
   let shownOnce = false;
   let newsAsked = false;
@@ -299,8 +309,8 @@ export function createForumButton(opts: ForumButtonOptions): ForumButton {
       return controller?.isOpen ?? false;
     },
     open: (tab) => withForum((c) => c.open(tab)),
-    openPost: (id) => withForum((c) => c.openPost(id)),
-    visitLink: (id) => withForum((c) => c.visitLink(id)),
+    openPost: (id) => void withForum((c) => c.openPost(id)),
+    visitLink: (id) => void withForum((c) => c.visitLink(id)),
     publish: () => withForum((c) => c.publish()),
     back: () => controller?.back() ?? false,
     setBadge(n) {

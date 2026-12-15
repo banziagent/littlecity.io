@@ -1302,8 +1302,9 @@
   50% { scale: 0.72; rotate: 14deg; }
 }
 /* ── fly mode (src/ui/fly.ts) ──────────────────────────────────────────── */
-/* Look only: everything for building goes; toasts stay, banners wait until the eye lands. */
-.lc-ui.lc-flying > *:not(.lc-fly):not(.lc-toasts),
+/* Look only: everything for building goes; toasts stay, banners wait until the eye lands. Global Village and
+   the camera stay at the top right (src/ui/fly-post.ts), and the forum opens over the view. */
+.lc-ui.lc-flying > *:not(.lc-fly):not(.lc-toasts):not(.lc-fly-corner):not(.lc-forum-back),
 .lc-ui.lc-flying .lc-banner {
   display: none !important;
 }
@@ -1312,6 +1313,14 @@
   inset: 0;
   cursor: crosshair;
   touch-action: none;
+}
+/* Stopped under Global Village or the Post dialog: the way out and the stick wait. */
+.lc-fly-stopped > * {
+  visibility: hidden;
+}
+/* Where the right-hand buttons sit while building, the same round buttons. */
+.lc-fly-corner[hidden] {
+  display: none;
 }
 /* The way out, small and out of the way in the bottom corner. */
 .lc-fly-hint {
@@ -1535,6 +1544,68 @@
   .lc-welcome-close {
     width: 44px;
     height: 44px;
+  }
+}
+
+/* ── "What's new in 1.1" (src/ui/whats-new.ts): the welcome card's size and place, a short list ── */
+
+.lc-whatsnew strong {
+  margin-bottom: 8px;
+}
+.lc-whatsnew-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* The list uses the card's width under the close button's corner. */
+  margin: 0 -21px 10px 0;
+  padding: 0;
+  list-style: none;
+}
+.lc-whatsnew-item {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  column-gap: 9px;
+  row-gap: 5px;
+  align-items: start;
+}
+.lc-whatsnew-pic {
+  display: block;
+  width: 120px;
+  height: 75px;
+  box-sizing: border-box;
+  border: 1.6px solid var(--lc-ink);
+  border-radius: 7px 9px 8px 6px / 6px 8px 9px 7px;
+  background: color-mix(in srgb, #bfe0ea 40%, var(--lc-card));
+  object-fit: cover;
+}
+.lc-whatsnew-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.lc-whatsnew-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.lc-welcome .lc-whatsnew-try {
+  min-height: 30px;
+  padding: 3px 11px;
+  font-size: 13px;
+}
+.lc-whatsnew .lc-whatsnew-line {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.lc-whatsnew-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .lc-welcome .lc-whatsnew-try {
+    min-height: 44px;
   }
 }
 

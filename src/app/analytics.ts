@@ -24,12 +24,16 @@
 //   town_shared       {via: link | link_box | file}
 //   postcard_saved, town_downloaded, town_file_opened, shared_town_kept, shared_town_left,
 //   town_grown {new_island}, new_island, guide_opened (the Almanac), fly_started
+//   whats_new         {action: shown | try, from?: start | menu, item?}: "What's new in 1.1" (src/ui/whats-new.ts) shown
+//                     (once to a returning player, or from the menu), or an item's Try it pressed
 // Global Village (src/ui/forum-button.ts, src/forum/; never with VITE_FORUM_URL empty):
 //   forum_opened      {tab: top | new | mine}: the forum's button pressed
 //   post_opened       a post opened (from the feed, a link to the post it was built on, Back to my town)
 //   post_visited      {from?: link}: a post's town opened to look at (from: link, by ?post=<id>)
 //   post_copied       a post's town made a town of the player's (from the post or the visit's banner)
-//   post_published    {caption, built_on}: a town posted; caption: it said something; built_on: a copy of a post
+//   post_published    {caption, built_on, from?: fly}: a town posted; caption: it said something; built_on: a copy of a post;
+//                     from: fly, posted while flying (the picture is the fly eye's)
+//   fly_post_opened   the camera ("Post this view") or P pressed while flying (src/ui/fly-post.ts)
 //   post_liked, comment_posted, post_shared (the post's link copied or shown to copy)
 //   forum_unreachable {where: top | new | mine | more | retry | post | link}: no answer from the server (once per opening)
 //   forum_nudge       {action: shown | post | later}: "Nice town! Share it with Global Village?" after ten pieces by hand (once a town)

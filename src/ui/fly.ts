@@ -8,6 +8,9 @@
 //   flying    the mouse looks (the cursor is captured), W A S D move the way
 //             the eye looks, Space up, Shift down, the wheel sets the speed.
 //             Nothing can be built: a layer over the town takes every click.
+//   held      (while flying) the eye stops where it is, nothing drifts, the cursor is let go: Global Village or
+//             the Post dialog is open over the view (src/ui/fly-post.ts). Retake flies again for its three
+//             seconds; closing what is open flies on from the same eye (the cursor is taken back on the next click).
 //   out       Escape, or the cursor being let go (browsers take Escape for
 //             themselves while the cursor is captured, so losing it is the
 //             signal that counts): the eye glides back along a way clear of
@@ -48,6 +51,10 @@ export interface FlyHost {
   shape(): ShapePlan;
   /** Fly mode began (true) or ended (false): the interface hides and shows its building tools. */
   changed(flying: boolean): void;
+  /** P while flying: post this view (src/ui/fly-post.ts). */
+  post?(): void;
+  /** False while something over the view must close first (Global Village, a retake): Escape and the cursor let go do not land. */
+  mayLand?(): boolean;
 }
 
 export type FlyPhase = 'off' | 'in' | 'flying' | 'out';
@@ -74,6 +81,12 @@ export interface FlyMode {
   readonly phase: FlyPhase;
   /** Takes off from the camera as it is. False if fly mode is already on. */
   enter(): boolean;
+  /** Flying, but stopped where it is (Global Village or the Post dialog over the view). */
+  readonly held: boolean;
+  /** Stops the eye where it is and lets the cursor go (only while flying). */
+  hold(): void;
+  /** Flies on from the same eye; `lock` takes the cursor back at once (only from a click or a key). */
+  resume(opts?: { lock?: boolean }): void;
   /** Glides back to the builder's view (or cuts to it with `instant`). */
   exit(opts?: { instant?: boolean }): void;
   /** The newest dressing (props are in the way too). */
@@ -104,13 +117,14 @@ const DEG = Math.PI / 180;
 const fovBetween = (a: number, b: number, t: number): number => (2 * Math.atan(lerp(Math.tan((a * DEG) / 2), Math.tan((b * DEG) / 2), t))) / DEG;
 
 /** What the fly button and layer say (out here: inside createFly, `t` is the way in or out). */
-const words = (): { fly: string; flyTouch: string; land: string; keys: string; landButton: string; look: string } => ({
+const words = (): { fly: string; flyTouch: string; land: string; keys: string; post: string; landButton: string; look: string } => ({
   fly: t('Fly (F)'),
   flyTouch: t('Fly'),
   landButton: t('Land'),
   look: t('Drag to look'),
   land: t('Esc to land'),
   keys: t('W A S D fly · Space up · Shift down · wheel for speed'),
+  post: t('P to post this view'),
 });
 const speedWords = (speed: string): string => t('Speed ×{speed}', { speed });
 
@@ -134,11 +148,13 @@ export function createFly(host: FlyHost): FlyMode {
   /** The way out: the path (eye positions) back to the end of the dolly zoom, and the pose it starts from. */
   let out: { path: Vec3[]; yaw: number; pitch: number; fov: number; share: number } | null = null;
   let locked = false;
+  /** Stopped where it is while something is open over the view. */
+  let held = false;
   const keys = new Set<string>();
   /** The speed note in the hint shows for a moment after the wheel turns. */
   let speedShownAt = -1;
   /** Tests hold the way in or out still at this t. */
-  let held: number | null = null;
+  let heldAt: number | null = null;
 
   // ── the DOM ────────────────────────────────────────────────────────────
   const said = words();
@@ -147,6 +163,7 @@ export function createFly(host: FlyHost): FlyMode {
   const hint = el('div', { class: 'lc-card lc-fly-hint', attrs: { 'data-ui': 'fly-hint' } }, [
     el('b', { text: said.land }),
     el('span', { text: said.keys }),
+    ...(host.post ? [el('span', { text: said.post, attrs: { 'data-ui': 'fly-hint-post' } })] : []),
     speedNote,
   ]);
   const land = el('button', { class: 'lc-card lc-text-btn lc-fly-land', text: said.landButton, attrs: { type: 'button', 'data-ui': 'fly-land' } });
@@ -227,7 +244,9 @@ export function createFly(host: FlyHost): FlyMode {
     }
     if (!locked) return;
     locked = false;
-    // The browser let the cursor go (Escape, or switching away): back to the builder's view.
+    // The browser let the cursor go (Escape, or switching away): back to the builder's view. Not while
+    // held or while Global Village is over the view (a retake): that closes first.
+    if (held || host.mayLand?.() === false) return;
     if (phase === 'in' || phase === 'flying') api.exit();
   };
   document.addEventListener('pointerlockchange', onLockChange);
@@ -236,7 +255,7 @@ export function createFly(host: FlyHost): FlyMode {
   /** Mouse movement since the last frame: added up here, applied once at the start of the next frame. */
   const lookSum = newLook();
   const look = (dx: number, dy: number): void => {
-    if (!flight || phase !== 'flying') return;
+    if (!flight || phase !== 'flying' || held) return;
     addLook(lookSum, dx, dy);
   };
   layer.addEventListener('mousemove', (e) => {
@@ -281,7 +300,7 @@ export function createFly(host: FlyHost): FlyMode {
     layer.addEventListener('pointermove', (e) => {
       const p = at(e);
       const by = thumbs.move(e.pointerId, p.x, p.y);
-      if (by && flight && phase === 'flying') {
+      if (by && flight && phase === 'flying' && !held) {
         addDrag(lookSum, by.dx, by.dy);
         lookHint.hidden = true;
       }
@@ -307,14 +326,14 @@ export function createFly(host: FlyHost): FlyMode {
     if (touch) return;
     e.preventDefault();
     // Clicking the town while flying builds nothing; it takes the cursor back if it was let go.
-    if (!locked && phase === 'flying') lock();
+    if (!locked && phase === 'flying' && !held) lock();
   });
   layer.addEventListener('contextmenu', (e) => e.preventDefault());
   layer.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
-      if (!flight) return;
+      if (!flight || held) return;
       const notches = e.deltaMode === 0 ? -e.deltaY / 100 : -e.deltaY;
       changeSpeed(flight, Math.max(-3, Math.min(3, notches)));
       speedNote.textContent = speedWords(flight.scale < 1 ? flight.scale.toFixed(2) : flight.scale.toFixed(1));
@@ -324,11 +343,18 @@ export function createFly(host: FlyHost): FlyMode {
     { passive: false },
   );
   const onKey = (e: KeyboardEvent): void => {
-    if (phase === 'off') return;
+    // Held: what is open over the view (the Post dialog's name and caption, Escape to close it) has the keys.
+    if (phase === 'off' || held) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (phase === 'in' || phase === 'flying') api.exit();
+      if ((phase === 'in' || phase === 'flying') && host.mayLand?.() !== false) api.exit();
+      return;
+    }
+    if (e.code === 'KeyP' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && host.post) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (phase === 'flying') host.post();
       return;
     }
     if (FLY_KEYS.has(e.code)) {
@@ -376,7 +402,16 @@ export function createFly(host: FlyHost): FlyMode {
     return matching(from!, fovBetween(endFov, FLAT_FOV, k));
   };
 
+  const letCursorGo = (): void => {
+    if (locked && document.pointerLockElement === layer) {
+      locked = false;
+      document.exitPointerLock();
+    }
+  };
+
   const finish = (): void => {
+    held = false;
+    layer.classList.remove('lc-fly-stopped');
     view.setEyeCamera(null);
     if (from) view.setCamera(from);
     flight = null;
@@ -398,6 +433,26 @@ export function createFly(host: FlyHost): FlyMode {
     get phase() {
       return phase;
     },
+    get held() {
+      return held;
+    },
+    hold() {
+      if (phase !== 'flying' || held || !flight) return;
+      held = true;
+      clearKeys();
+      lookSum.dx = lookSum.dy = 0;
+      // Nothing drifts: the flight's speed is gone, and the eye is drawn where it is.
+      flight.vel = [0, 0, 0];
+      layer.classList.add('lc-fly-stopped');
+      letCursorGo();
+    },
+    resume(opts = {}) {
+      if (!held) return;
+      held = false;
+      layer.classList.remove('lc-fly-stopped');
+      clearKeys();
+      if (phase === 'flying' && opts.lock) lock();
+    },
     enter() {
       if (phase !== 'off') return false;
       track('fly_started');
@@ -416,6 +471,8 @@ export function createFly(host: FlyHost): FlyMode {
     },
     exit(opts = {}) {
       if (phase === 'off') return;
+      held = false;
+      layer.classList.remove('lc-fly-stopped');
       if (opts.instant || !from) return finish();
       if (phase === 'out') return;
       if (phase === 'in') {
@@ -448,7 +505,7 @@ export function createFly(host: FlyHost): FlyMode {
       }
       if (phase === 'off' || !from) return;
       if (phase === 'in') {
-        t = held ?? Math.min(1, t + dt / IN_SECONDS);
+        t = heldAt ?? Math.min(1, t + dt / IN_SECONDS);
         const pose = matching(from, fovBetween(FLAT_FOV, endFov, smooth(t)));
         show(pose);
         if (t >= 1) {
@@ -458,6 +515,7 @@ export function createFly(host: FlyHost): FlyMode {
         }
         return;
       }
+      if (phase === 'flying' && flight && held) return;
       if (phase === 'flying' && flight) {
         // One camera update a frame, in this order: the look (all the mouse moved since the last
         // frame, unsmoothed), then the flight and its collisions over this frame's time, then the eye.
@@ -469,7 +527,7 @@ export function createFly(host: FlyHost): FlyMode {
         return;
       }
       if (phase === 'out' && out) {
-        t = held ?? Math.min(1, t + dt / OUT_SECONDS);
+        t = heldAt ?? Math.min(1, t + dt / OUT_SECONDS);
         show(outPose(smooth(t)));
         if (t >= 1) finish();
       }
@@ -487,7 +545,7 @@ export function createFly(host: FlyHost): FlyMode {
       show({ eye: flight.eye, yaw, pitch, fov });
     },
     testHold(at) {
-      held = at === null ? null : Math.min(1, Math.max(0, at));
+      heldAt = at === null ? null : Math.min(1, Math.max(0, at));
     },
     testLoseLock() {
       // As the browser letting the cursor go would.

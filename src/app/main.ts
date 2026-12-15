@@ -303,6 +303,8 @@ function endForumVisit(): void {
 function visitPost(post: PostTown, then: { back(): void; copied(): void }): string | null {
   const read = decodeTown(post.code);
   if (!read.ok) return t('This town needs a newer Little City.');
+  // Visited from Global Village opened in fly mode: landed first, at once (the town under the eye is about to change).
+  ui?.fly.exit({ instant: true });
   // A town still growing must not go on growing into the town being opened: the player's own is put
   // down whole first (it is what they come back to); one they set growing in a town they were visiting stops.
   if (forumVisit) ui?.growth.stop();
@@ -371,6 +373,7 @@ function copyPost(post: PostTown): string | null {
   } else {
     const read = decodeTown(post.code);
     if (!read.ok) return t('This town needs a newer Little City.');
+    ui?.fly.exit({ instant: true });
     ui?.growth.skip(true);
     leaving();
     endForumVisit();
@@ -489,6 +492,7 @@ ui = createInterface({
       return pics ? { full: pics[0]!, thumb: pics[1] ?? null } : null;
     },
     visit: visitPost,
+    flying: () => ui?.fly.active ?? false,
   },
   newIsland(seed) {
     leaving();

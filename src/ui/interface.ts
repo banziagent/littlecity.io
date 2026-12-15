@@ -30,6 +30,8 @@ import { el, iconButton, installTheme, isCoarsePointer, isPhone, PHONE_QUERY, se
 import { icon } from './icons';
 import { createFeedback, wiggle, type Feedback } from './feedback';
 import { createFly, type FlyMode, type FlyPhase } from './fly';
+import { createFlyPost, flyButtonsShown, type FlyPost } from './fly-post';
+import { rememberWhatsNew, shownItems, WHATS_NEW, whatsNewCard, whatsNewDue, type WhatsNewItem } from './whats-new';
 import { createGrowth, onlyStartingTrees, type Growth } from './growth';
 import { planTown, type GrownTown } from '@/townmaker/index';
 import { CHARACTERS, type Character } from '@/townmaker/character';
@@ -458,6 +460,8 @@ export function createInterface(host: InterfaceHost): Interface {
       )
     : null;
 
+  // "What's new in 1.1" (./whats-new.ts): the items this page shows (posting from the sky needs Global Village).
+  const whatsNewItems = shownItems(WHATS_NEW, { forum: !!(host.forum && FORUM_URL) && !new URLSearchParams(location.search).has('scenario') });
   const menu = createMenu({
     growTown(kind) {
       track('town_grown', { new_island: false, kind: kind ?? 'any' });
@@ -528,6 +532,7 @@ export function createInterface(host: InterfaceHost): Interface {
     },
     guide: () => guide.toggle(),
     showGuide: isPhone,
+    ...(whatsNewItems.length > 0 ? { whatsNew: () => showWhatsNew('menu') } : {}),
     // The red dots (./dots.ts): Grow a town until first chosen, and the Almanac's row on a phone.
     dot: (row) => (row === 'grow' ? dots.showing('grow') : row === 'guide' ? dots.showing('almanac') : false),
     tried: (row) => void (row === 'grow' && dots.used('grow')),
@@ -598,6 +603,9 @@ export function createInterface(host: InterfaceHost): Interface {
   const fly = createFly({
     view,
     shape: () => game.shape,
+    // Global Village while flying (./fly-post.ts): P posts the view; Escape and a cursor let go do not land while it is open.
+    ...(host.forum && FORUM_URL && !scenarioPage ? { post: () => flyPost?.press('camera') } : {}),
+    mayLand: () => !(forum?.isOpen ?? false),
     changed(flying) {
       // Look only: the tray, its pop-ups, the ghost and the markers go; clicks reach a layer over the town.
       root.classList.toggle('lc-flying', flying);
@@ -737,7 +745,12 @@ export function createInterface(host: InterfaceHost): Interface {
           say: (text) => feedback.toast(text),
           linkBox: (text, link) => feedback.linkBox(text, link),
           // While the forum is open, the game's toasts and banners wait under it (./forum-button.css).
-          changed: (open) => void root.classList.toggle('lc-forum-open', open),
+          changed(open) {
+            root.classList.toggle('lc-forum-open', open);
+            // Opened from fly mode: closed, the eye flies on from where it stopped.
+            flyPost?.forumChanged(open);
+          },
+          retaking: (on) => flyPost?.retaking(on),
           showAway(card, news) {
             feedback.el.append(card);
             track('forum_away', { ...news });
@@ -789,6 +802,35 @@ export function createInterface(host: InterfaceHost): Interface {
       { label: t('Maybe later'), run: () => track('forum_nudge', { action: 'later' }) },
     ]);
   };
+  // Fly mode keeps Global Village and a camera, "Post this view", at the top right (./fly-post.ts).
+  const flyPost: FlyPost | null = forum
+    ? createFlyPost({
+        fly,
+        forumOpen: () => forum.isOpen,
+        visiting: () => host.visiting?.() ?? false,
+        say: (text) => feedback.toast(text),
+        openForum: () => forum.open(),
+        publish: () => forum.publish(),
+        track: (event) => track(event),
+      })
+    : null;
+  const flyCorner = flyPost
+    ? el('div', { class: 'lc-card lc-corner lc-corner-right lc-fly-corner', attrs: { hidden: '', 'data-ui': 'fly-corner' } }, [
+        iconButton('village', t('Global Village'), { class: 'lc-round', attrs: { 'data-ui': 'fly-village' }, on: { click: () => flyPost.press('village') } }),
+        iconButton('camera', t('Post this view'), {
+          class: 'lc-round',
+          ...(isCoarsePointer() ? {} : { title: t('Post this view (P)') }),
+          attrs: { 'data-ui': 'fly-post' },
+          on: { click: () => flyPost.press('camera') },
+        }),
+      ])
+    : null;
+  const showFlyCorner = (): void => {
+    if (!flyCorner || !forum) return;
+    const show = flyButtonsShown({ phase: fly.phase, held: fly.held, forumOpen: forum.isOpen });
+    if (flyCorner.hidden === show) flyCorner.hidden = !show;
+  };
+  if (flyCorner) root.append(flyCorner);
   if (forum) {
     root.classList.add('lc-has-forum');
     root.append(forum.el);
@@ -1480,7 +1522,8 @@ export function createInterface(host: InterfaceHost): Interface {
   // sliders and the guide close themselves on it and would leave nothing to tell it was open.
   // (While flying, fly mode takes Escape first.)
   const onEscape = (e: KeyboardEvent): void => {
-    if (e.key !== 'Escape' || typing(e) || growth.active || fly.active) return;
+    // (Flying but held, Global Village is open over the view: Escape is the forum's, as below.)
+    if (e.key !== 'Escape' || typing(e) || growth.active || (fly.active && !fly.held)) return;
     // Global Village open: Escape closes what is innermost there (a dialog, a post, the forum) and nothing else.
     if (forum?.isOpen) {
       e.stopPropagation();
@@ -1615,7 +1658,7 @@ export function createInterface(host: InterfaceHost): Interface {
   // a scenario or ?mischief (which grows its own).
   const firstVisit = ((): boolean => {
     const q = new URLSearchParams(location.search);
-    return !q.has('scenario') && !q.has('mischief') && !q.has('post') && !location.hash.startsWith('#t=');
+    return !q.has('scenario') && !q.has('mischief') && !q.has('post') && !q.has('flypost') && !q.has('whatsnew') && !location.hash.startsWith('#t=');
   })();
   const welcome = firstVisit
     ? maybeWelcome(root, {
@@ -1774,6 +1817,61 @@ export function createInterface(host: InterfaceHost): Interface {
   };
   const welcomeHasTown = (): boolean => !onlyStartingTrees(game.world, game.terrain);
 
+  // ?flypost: the fly-post preview, straight to a grown town and flying over it with the camera at hand
+  // (an empty island has its town grown first, as ?mischief does).
+  const openFlyPost = (): void => {
+    if (!page.has('flypost')) return;
+    if (!welcomeHasTown()) {
+      grow();
+      growth.skip(true);
+    }
+    whenDressed(() => void fly.enter());
+  };
+
+  // ── "What's new in 1.1" (./whats-new.ts): once, to a returning player, when nothing else is in the way ──
+  /** The card is due this visit (a returning player who has not seen it, or ?whatsnew=1). */
+  let whatsNewDueNow = false;
+  let whatsNewEl: HTMLElement | null = null;
+  const closeWhatsNew = (): void => {
+    whatsNewEl?.remove();
+    whatsNewEl = null;
+  };
+  const showWhatsNew = (from: 'start' | 'menu'): void => {
+    closeWhatsNew();
+    if (whatsNewItems.length === 0) return;
+    whatsNewDueNow = false;
+    rememberWhatsNew(store);
+    track('whats_new', { action: 'shown', from });
+    whatsNewEl = whatsNewCard(whatsNewItems, {
+      tryIt(item: WhatsNewItem) {
+        closeWhatsNew();
+        track('whats_new', { action: 'try', item: item.id });
+        if (item.try?.kind === 'fly') fly.button.click();
+        else if (item.try?.kind === 'almanac') {
+          closeAll();
+          guide.openAt(item.try.entry);
+        }
+      },
+      close: closeWhatsNew,
+    });
+    root.append(whatsNewEl);
+  };
+  {
+    // Browser tests and captures are "returning players" (they mark the welcome seen): not for them unless asked.
+    const due = page.get('whatsnew') === '1' ? 'show' : automatedPage ? 'none' : whatsNewDue(store);
+    // Never over a scenario, someone's post or a shared town, or a preview: it waits for an ordinary visit.
+    const special = scenarioPage || page.has('post') || page.has('flypost') || page.has('mischief') || location.hash.startsWith('#t=');
+    if (due === 'mark') rememberWhatsNew(store);
+    else if (due === 'show' && (page.get('whatsnew') === '1' || !special)) whatsNewDueNow = true;
+  }
+  /** Shown once the town is on screen (the loading drawing gone) with nothing else up: no growing town, flight, forum or tutorial. */
+  const whatsNewFrame = (): void => {
+    if (!whatsNewDueNow) return;
+    if (document.querySelector('.lc-loading:not([data-state="done"])')) return;
+    if (growth.active || fly.active || (forum?.isOpen ?? false) || (towns?.isOpen ?? false) || guide.isOpen || tutorial.showing || (host.visiting?.() ?? false)) return;
+    showWhatsNew('start');
+  };
+
   const api: Interface = {
     el: root,
     tray,
@@ -1814,6 +1912,8 @@ export function createInterface(host: InterfaceHost): Interface {
       dots.frame();
       root.classList.toggle('lc-visiting', host.visiting?.() ?? false);
       forum?.frame();
+      showFlyCorner();
+      whatsNewFrame();
       unlockNotes.frame();
     },
     sync() {
@@ -1876,5 +1976,6 @@ export function createInterface(host: InterfaceHost): Interface {
   };
   api.sync();
   openMischief();
+  openFlyPost();
   return api;
 }
