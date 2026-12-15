@@ -37,6 +37,8 @@ export interface PublishHost {
   posted(id: string): void;
   /** Closed without posting. */
   cancel(): void;
+  /** The dev preview: Post says so and sends nothing (src/ui/forum-button.ts, PREVIEW_POST). */
+  preview?: boolean;
 }
 
 export interface PublishDialog {
@@ -72,7 +74,7 @@ export function createPublishDialog(host: PublishHost): PublishDialog {
   limitTo(caption, LIMITS.caption, counter);
 
   const cancel = el('button', { class: 'lc-text-btn', text: t('Cancel'), attrs: { type: 'button', 'data-forum': 'pub-cancel' }, on: { click: () => host.cancel() } });
-  const post = el('button', { class: 'lc-text-btn lc-primary', text: t('Post'), attrs: { type: 'button', 'data-forum': 'pub-post' } });
+  const post = el('button', { class: 'lc-text-btn lc-primary', text: host.preview ? t('Post (preview: not sent)') : t('Post'), attrs: { type: 'button', 'data-forum': 'pub-post' } });
   const why = el('p', { class: 'lc-forum-why', attrs: { hidden: '', 'data-forum': 'pub-why' } });
   const refuse = cannotPost(town);
   if (refuse) {
@@ -84,6 +86,11 @@ export function createPublishDialog(host: PublishHost): PublishDialog {
   let sending = false;
   post.addEventListener('click', async () => {
     if (sending || refuse) return;
+    // The dev preview: nothing is sent; the dialog closes as Cancel would (back to flying, from fly mode).
+    if (host.preview) {
+      host.cancel();
+      return host.say(t('Preview: nothing was sent.'));
+    }
     const wrong = checkWords(name.value, caption.value) ?? (picture ? null : t('The picture could not be taken.'));
     if (wrong) {
       why.textContent = wrong;

@@ -361,6 +361,7 @@ export function createForum(opts: ForumOptions): ForumController {
     closeDialog();
     const d = createPublishDialog({
       api,
+      ...(opts.preview ? { preview: true } : {}),
       app: opts.app,
       say,
       retake(done) {

@@ -96,7 +96,11 @@ export function rememberWhatsNew(storage: Pick<Storage, 'setItem'> | null, versi
 export function whatsNewCard(items: readonly WhatsNewItem[], actions: { tryIt(item: WhatsNewItem): void; close(): void }): HTMLElement {
   const base = (import.meta.env?.BASE_URL as string | undefined) ?? '/';
   const rows = items.map((item) => {
-    const words = el('div', { class: 'lc-whatsnew-words' }, [el('b', { class: 'lc-whatsnew-title', text: item.title() })]);
+    // The picture on the left; to its right the title, the line, and Try it under them.
+    const words = el('div', { class: 'lc-whatsnew-words' }, [
+      el('b', { class: 'lc-whatsnew-title', text: item.title() }),
+      ...(item.line ? [el('p', { class: 'lc-whatsnew-line', text: item.line() })] : []),
+    ]);
     if (item.try) {
       words.append(
         el('button', {
@@ -112,7 +116,6 @@ export function whatsNewCard(items: readonly WhatsNewItem[], actions: { tryIt(it
         ? el('img', { class: 'lc-whatsnew-pic', attrs: { src: `${base}whatsnew/${item.picture}.webp`, alt: '', width: '120', height: '75', draggable: 'false' } })
         : el('span', { class: 'lc-whatsnew-pic' }),
       words,
-      ...(item.line ? [el('p', { class: 'lc-whatsnew-line', text: item.line() })] : []),
     ]);
   });
   const title = t('What’s new in Little City 1.1');

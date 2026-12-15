@@ -53,6 +53,8 @@ export interface FlyHost {
   changed(flying: boolean): void;
   /** P while flying: post this view (src/ui/fly-post.ts). */
   post?(): void;
+  /** G while flying: Global Village over the view (the cursor is captured, so its button cannot be clicked). */
+  village?(): void;
   /** False while something over the view must close first (Global Village, a retake): Escape and the cursor let go do not land. */
   mayLand?(): boolean;
 }
@@ -117,7 +119,7 @@ const DEG = Math.PI / 180;
 const fovBetween = (a: number, b: number, t: number): number => (2 * Math.atan(lerp(Math.tan((a * DEG) / 2), Math.tan((b * DEG) / 2), t))) / DEG;
 
 /** What the fly button and layer say (out here: inside createFly, `t` is the way in or out). */
-const words = (): { fly: string; flyTouch: string; land: string; keys: string; post: string; landButton: string; look: string } => ({
+const words = (): { fly: string; flyTouch: string; land: string; keys: string; post: string; village: string; landButton: string; look: string } => ({
   fly: t('Fly (F)'),
   flyTouch: t('Fly'),
   landButton: t('Land'),
@@ -125,6 +127,7 @@ const words = (): { fly: string; flyTouch: string; land: string; keys: string; p
   land: t('Esc to land'),
   keys: t('W A S D fly · Space up · Shift down · wheel for speed'),
   post: t('P to post this view'),
+  village: t('G Global Village'),
 });
 const speedWords = (speed: string): string => t('Speed ×{speed}', { speed });
 
@@ -164,6 +167,7 @@ export function createFly(host: FlyHost): FlyMode {
     el('b', { text: said.land }),
     el('span', { text: said.keys }),
     ...(host.post ? [el('span', { text: said.post, attrs: { 'data-ui': 'fly-hint-post' } })] : []),
+    ...(host.village ? [el('span', { text: said.village, attrs: { 'data-ui': 'fly-hint-village' } })] : []),
     speedNote,
   ]);
   const land = el('button', { class: 'lc-card lc-text-btn lc-fly-land', text: said.landButton, attrs: { type: 'button', 'data-ui': 'fly-land' } });
@@ -351,10 +355,11 @@ export function createFly(host: FlyHost): FlyMode {
       if ((phase === 'in' || phase === 'flying') && host.mayLand?.() !== false) api.exit();
       return;
     }
-    if (e.code === 'KeyP' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && host.post) {
+    const press = e.code === 'KeyP' ? host.post : e.code === 'KeyG' ? host.village : undefined;
+    if (press && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (phase === 'flying') host.post();
+      if (phase === 'flying') press();
       return;
     }
     if (FLY_KEYS.has(e.code)) {

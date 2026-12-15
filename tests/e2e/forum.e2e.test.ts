@@ -365,16 +365,20 @@ describe('Global Village', () => {
 
     /** The town alone as the page draws it now (the interface hidden), a PNG. */
     const bare = async (): Promise<Buffer> => {
-      const style = await page.addStyleTag({ content: '.lc-ui { visibility: hidden !important; }' });
+      const style = await page.addStyleTag({ content: '.lc-ui { visibility: hidden !important; } .lc-forum-back { display: none !important; }' });
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       const shot = await page.screenshot();
       await style.evaluate((n) => (n as Element).remove());
       return shot;
     };
-    /** Mean colour difference (0 to 255) of the picture and a screenshot cut to the picture's 8:5 middle, both seen at 160 × 100. */
-    const unlike = (shot: Buffer): Promise<number> =>
+    /**
+     * Mean colour difference (0 to 255) of the picture and the screen's own middle 8:5, cut exactly as the
+     * picture is (src/ui/files.ts townPictures), both seen at 320 × 200. `k` below 1 cuts a smaller middle: what a
+     * picture drawn wider than the screen (another lens, a farther eye) would match instead.
+     */
+    const unlike = (shot: Buffer, k = 1): Promise<number> =>
       page.evaluate(
-        async ([pic, png]) => {
+        async ([pic, png, k]) => {
           const load = async (src: string): Promise<HTMLImageElement> => {
             const img = new Image();
             img.src = src;
@@ -382,24 +386,28 @@ describe('Global Village', () => {
             return img;
           };
           const [a, b] = await Promise.all([load(pic), load(`data:image/png;base64,${png}`)]);
-          const W = 160, H = 100;
-          const px = (img: HTMLImageElement): Uint8ClampedArray => {
+          const W = 320, H = 200;
+          const px = (img: HTMLImageElement, cut: number): Uint8ClampedArray => {
             const c = document.createElement('canvas');
             c.width = W;
             c.height = H;
             const g = c.getContext('2d')!;
-            const sw = Math.min(img.width, img.height * 1.6), sh = sw / 1.6;
+            g.imageSmoothingQuality = 'high';
+            const sw = Math.min(img.width, img.height * 1.6) * cut, sh = sw / 1.6;
             g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, W, H);
             return g.getImageData(0, 0, W, H).data;
           };
-          const pa = px(a), pb = px(b);
+          const pa = px(a, 1), pb = px(b, k);
           let sum = 0;
           for (let i = 0; i < pa.length; i += 4) sum += (Math.abs(pa[i]! - pb[i]!) + Math.abs(pa[i + 1]! - pb[i + 1]!) + Math.abs(pa[i + 2]! - pb[i + 2]!)) / 3;
           return sum / (W * H);
         },
-        [picture, shot.toString('base64')] as const,
+        [picture, shot.toString('base64'), k] as const,
       );
-    const asFlown = await unlike(await bare());
+    const screen = await bare();
+    const asFlown = await unlike(screen);
+    // The same picture against a middle cut 5% smaller: what a picture 5% wider than the screen would match.
+    const ifWider = await unlike(screen, 0.95);
 
     // Retake: the dialog steps away and the eye flies for the seconds; then it stops again for the new picture.
     await page.click('[data-forum="retake"]');
@@ -430,9 +438,11 @@ describe('Global Village', () => {
     await page.keyboard.press('Escape');
     await page.waitForFunction('window.__lc.ui.fly.phase === "off"');
     const asBuilt = await unlike(await bare());
-    console.log(`fly picture against the fly view ${asFlown.toFixed(1)}, against the builder's view ${asBuilt.toFixed(1)}`);
-    expect(asFlown).toBeLessThan(12);
-    expect(asBuilt).toBeGreaterThan(asFlown * 2.5);
+    console.log(`fly picture against the screen's middle ${asFlown.toFixed(1)}, a 5% smaller middle ${ifWider.toFixed(1)}, the builder's view ${asBuilt.toFixed(1)}`);
+    // Measured: about 4 (the town's life moves on a little), about 20 for 5% off in scale, about 40 for the builder's view.
+    expect(asFlown).toBeLessThan(8);
+    expect(ifWider).toBeGreaterThan(asFlown * 2.5);
+    expect(asBuilt).toBeGreaterThan(asFlown * 4);
     expect(pageErrors(errors)).toEqual([]);
   });
 
@@ -440,7 +450,9 @@ describe('Global Village', () => {
     const { page, errors } = await player();
     await page.keyboard.press('f');
     await page.waitForFunction('window.__lc.ui.fly.phase === "flying"');
-    await page.click('[data-ui="fly-village"]');
+    // G: the cursor is captured while flying on a desktop, so the button has a key.
+    expect(await page.textContent('[data-ui="fly-hint"]')).toContain('P to post this viewG Global Village');
+    await page.keyboard.press('g');
     await page.waitForSelector('[data-ui="forum-sheet"]:not([hidden])');
     expect(await page.evaluate('window.__lc.ui.fly.held')).toBe(true);
     await page.keyboard.press('Escape');
@@ -461,6 +473,28 @@ describe('Global Village', () => {
     await page.keyboard.press('p');
     await page.waitForSelector('[data-ui="toast"]:has-text("Make a copy first.")');
     expect(await page.evaluate('[window.__lc.ui.fly.held, window.__lc.ui.forum.isOpen]')).toEqual([false, false]);
+    expect(pageErrors(errors)).toEqual([]);
+  });
+
+  test('the dev preview (no forum): the camera opens Post with the fly picture, its button says nothing is sent and nothing is; Global Village cannot be reached', async () => {
+    const { page, errors } = await app.open(`/?forum=preview&dots=off#t=${TOWN_A}`);
+    await page.waitForFunction('window.__lc?.ui?.fly !== undefined');
+    expect(await page.isHidden('[data-ui="forum-card"]')).toBe(true);
+    await page.keyboard.press('f');
+    await page.waitForFunction('window.__lc.ui.fly.phase === "flying"');
+    await page.waitForSelector('[data-ui="fly-corner"]:not([hidden]) [data-ui="fly-post"]');
+    await page.keyboard.press('p');
+    await page.waitForSelector('[data-forum="publish"] img[src^="data:image/jpeg"]');
+    expect(await page.textContent('[data-forum="pub-post"]')).toBe('Post (preview: not sent)');
+    const sent: string[] = [];
+    page.on('request', (r) => void (r.method() !== 'GET' && sent.push(r.url())));
+    await page.click('[data-forum="pub-post"]');
+    await page.waitForSelector('[data-ui="toast"]:has-text("Preview: nothing was sent.")');
+    expect(await page.evaluate('[window.__lc.ui.fly.phase, window.__lc.ui.fly.held]')).toEqual(['flying', false]);
+    expect(sent).toEqual([]);
+    await page.click('[data-ui="fly-village"]');
+    await page.waitForSelector(`[data-ui="toast"]:has-text("Global Village can't be reached right now.")`);
+    expect(await page.evaluate('[window.__lc.ui.fly.held, window.__lc.ui.forum]')).toEqual([false, null]);
     expect(pageErrors(errors)).toEqual([]);
   });
 

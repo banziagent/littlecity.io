@@ -1549,27 +1549,30 @@
 
 /* ── "What's new in 1.1" (src/ui/whats-new.ts): the welcome card's size and place, a short list ── */
 
+.lc-whatsnew {
+  width: 380px;
+}
 .lc-whatsnew strong {
-  margin-bottom: 8px;
+  margin-bottom: 9px;
 }
 .lc-whatsnew-items {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   /* The list uses the card's width under the close button's corner. */
   margin: 0 -21px 10px 0;
   padding: 0;
   list-style: none;
 }
+/* The picture on the left; to its right the title, the line, and Try it under them on the right. */
 .lc-whatsnew-item {
-  display: grid;
-  grid-template-columns: 120px 1fr;
-  column-gap: 9px;
-  row-gap: 5px;
-  align-items: start;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
 }
 .lc-whatsnew-pic {
   display: block;
+  flex: none;
   width: 120px;
   height: 75px;
   box-sizing: border-box;
@@ -1580,28 +1583,52 @@
 }
 .lc-whatsnew-words {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  gap: 3px;
   min-width: 0;
 }
 .lc-whatsnew-title {
   font-size: 13.5px;
   font-weight: 700;
   line-height: 1.25;
-}
-.lc-welcome .lc-whatsnew-try {
-  min-height: 30px;
-  padding: 3px 11px;
-  font-size: 13px;
+  text-wrap: balance;
 }
 .lc-whatsnew .lc-whatsnew-line {
-  grid-column: 1 / -1;
   margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.lc-welcome .lc-whatsnew-try {
+  align-self: flex-end;
+  min-height: 30px;
+  margin-top: 5px;
+  padding: 3px 11px;
+  font-size: 13px;
 }
 .lc-whatsnew-actions {
   display: flex;
   justify-content: flex-end;
+}
+/* Too narrow for it beside the menu (it would reach Global Village's button): under the top row, across. */
+@media (max-width: 1080px) {
+  .lc-whatsnew {
+    top: calc(10px + 38px + 6px + 3.2px + 7px + env(safe-area-inset-top));
+    left: calc(10px + env(safe-area-inset-left));
+    right: calc(10px + env(safe-area-inset-right));
+    width: auto;
+    max-width: 420px;
+  }
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .lc-whatsnew {
+    top: calc(10px + 44px + 6px + 3.2px + 7px + env(safe-area-inset-top));
+    left: calc(10px + env(safe-area-inset-left));
+    max-width: 420px;
+  }
+  .lc-welcome .lc-whatsnew-try {
+    min-height: 44px;
+  }
 }
 /* "While you were away" waits under it (on a narrow window the two would meet), and shows once it is put away. */
 .lc-ui:has(.lc-whatsnew) .lc-away {

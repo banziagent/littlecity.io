@@ -46,7 +46,7 @@ import { areaCorner, clampLength, createScrollSteps, growthOf, maxLengthOf, plan
 import { createMarkers } from './markers';
 import { COFFEE_URL, GITHUB_URL, createMenu } from './menu';
 import { createTownsSheet, type TownsHost } from './towns';
-import { createForumButton, FORUM_URL, forumGuideSection, type ForumAppHost, type ForumButton } from './forum-button';
+import { createForumButton, FORUM_URL, forumGuideSection, PREVIEW_POST, type ForumAppHost, type ForumButton } from './forum-button';
 import { faceZone, pickCell, type Pick } from './pick';
 import { allPieceIds, DRAWER_IDS, drawerItems, isLandTool, isMischiefTool, isToolId, paintsRuns, trayItem, type DrawerId, type ItemId } from './pieces';
 import { createMischiefTools, HINTS_KEY as MISCHIEF_HINTS_KEY } from './mischief';
@@ -461,7 +461,7 @@ export function createInterface(host: InterfaceHost): Interface {
     : null;
 
   // "What's new in 1.1" (./whats-new.ts): the items this page shows (posting from the sky needs Global Village).
-  const whatsNewItems = shownItems(WHATS_NEW, { forum: !!(host.forum && FORUM_URL) && !new URLSearchParams(location.search).has('scenario') });
+  const whatsNewItems = shownItems(WHATS_NEW, { forum: !!(host.forum && (FORUM_URL || PREVIEW_POST)) && !new URLSearchParams(location.search).has('scenario') });
   const menu = createMenu({
     growTown(kind) {
       track('town_grown', { new_island: false, kind: kind ?? 'any' });
@@ -606,8 +606,8 @@ export function createInterface(host: InterfaceHost): Interface {
     view,
     shape: () => game.shape,
     // Global Village while flying (./fly-post.ts): P posts the view; Escape and a cursor let go do not land while it is open.
-    ...(host.forum && FORUM_URL && !scenarioPage ? { post: () => flyPost?.press('camera') } : {}),
-    mayLand: () => !(forum?.isOpen ?? false),
+    ...(host.forum && (FORUM_URL || PREVIEW_POST) && !scenarioPage ? { post: () => flyPost?.press('camera'), village: () => flyPost?.press('village') } : {}),
+    mayLand: () => !(flyForum?.isOpen ?? false),
     changed(flying) {
       // Look only: the tray, its pop-ups, the ghost and the markers go; clicks reach a layer over the town.
       root.classList.toggle('lc-flying', flying);
@@ -736,6 +736,13 @@ export function createInterface(host: InterfaceHost): Interface {
     fly.el,
     ...(towns ? [towns.el] : []),
   );
+  // While the forum is open, the game's toasts and banners wait under it (./forum-button.css).
+  function forumChanged(open: boolean): void {
+    root.classList.toggle('lc-forum-open', open);
+    // Opened from fly mode: closed, the eye flies on from where it stopped.
+    flyPost?.forumChanged(open);
+    showFlyCorner();
+  }
   // Global Village (./forum-button.ts): the pill at the top centre; never in a scenario.
   const forum: ForumButton | null =
     host.forum && FORUM_URL && !scenarioPage
@@ -746,13 +753,7 @@ export function createInterface(host: InterfaceHost): Interface {
           parent: root,
           say: (text) => feedback.toast(text),
           linkBox: (text, link) => feedback.linkBox(text, link),
-          // While the forum is open, the game's toasts and banners wait under it (./forum-button.css).
-          changed(open) {
-            root.classList.toggle('lc-forum-open', open);
-            // Opened from fly mode: closed, the eye flies on from where it stopped.
-            flyPost?.forumChanged(open);
-            showFlyCorner();
-          },
+          changed: forumChanged,
           retaking: (on) => flyPost?.retaking(on),
           showAway(card, news) {
             feedback.el.append(card);
@@ -760,6 +761,13 @@ export function createInterface(host: InterfaceHost): Interface {
           },
         })
       : null;
+  // The dev preview (PREVIEW_POST): no Global Village, but fly mode's camera opens the Post dialog, which sends nothing.
+  const previewForum: ForumButton | null =
+    !forum && host.forum && PREVIEW_POST && !scenarioPage
+      ? createForumButton({ base: '', app: host.forum, storage: store, parent: root, say: (text) => feedback.toast(text), changed: forumChanged, retaking: (on) => flyPost?.retaking(on), preview: true })
+      : null;
+  /** What fly mode's two buttons open: Global Village, or on the dev preview its stand-in. */
+  const flyForum = forum ?? previewForum;
   // After ten pieces put down by hand in a town: "Nice town! Share it with Global Village?" (Derek, 2026-11-27),
   // once for every town (Derek, 2026-11-30: "on every new town"). A town is known by its island's seed, which
   // stays the same from the first piece to the last and across reloads; a new island has a new one. Never
@@ -806,14 +814,14 @@ export function createInterface(host: InterfaceHost): Interface {
     ]);
   };
   // Fly mode keeps Global Village and a camera, "Post this view", at the top right (./fly-post.ts).
-  const flyPost: FlyPost | null = forum
+  const flyPost: FlyPost | null = flyForum
     ? createFlyPost({
         fly,
-        forumOpen: () => forum.isOpen,
+        forumOpen: () => flyForum.isOpen,
         visiting: () => host.visiting?.() ?? false,
         say: (text) => feedback.toast(text),
-        openForum: () => forum.open(),
-        publish: () => forum.publish(),
+        openForum: () => flyForum.open(),
+        publish: () => flyForum.publish(),
         track: (event) => track(event),
       })
     : null;
@@ -829,8 +837,8 @@ export function createInterface(host: InterfaceHost): Interface {
       ])
     : null;
   const showFlyCorner = (): void => {
-    if (!flyCorner || !forum) return;
-    const show = flyButtonsShown({ phase: fly.phase, held: fly.held, forumOpen: forum.isOpen });
+    if (!flyCorner || !flyForum) return;
+    const show = flyButtonsShown({ phase: fly.phase, held: fly.held, forumOpen: flyForum.isOpen });
     if (flyCorner.hidden === show) flyCorner.hidden = !show;
   };
   if (flyCorner) root.append(flyCorner);
@@ -1528,9 +1536,9 @@ export function createInterface(host: InterfaceHost): Interface {
     // (Flying but held, Global Village is open over the view: Escape is the forum's, as below.)
     if (e.key !== 'Escape' || typing(e) || growth.active || (fly.active && !fly.held)) return;
     // Global Village open: Escape closes what is innermost there (a dialog, a post, the forum) and nothing else.
-    if (forum?.isOpen) {
+    if (flyForum?.isOpen) {
       e.stopPropagation();
-      forum.back();
+      flyForum.back();
       return;
     }
     // Holding something in the Hand: it is put down, and nothing else happens.
@@ -1543,7 +1551,7 @@ export function createInterface(host: InterfaceHost): Interface {
   };
   window.addEventListener('keydown', onEscape, true);
   const onKey = (e: KeyboardEvent): void => {
-    if (typing(e) || fly.active || forum?.isOpen) return;
+    if (typing(e) || fly.active || flyForum?.isOpen) return;
     const key = e.key.toLowerCase();
     // F takes off: what is open closes; a growing town goes on growing; not mid-drag.
     if (key === 'f' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) {
@@ -1871,7 +1879,7 @@ export function createInterface(host: InterfaceHost): Interface {
   const whatsNewFrame = (): void => {
     if (!whatsNewDueNow) return;
     if (document.querySelector('.lc-loading:not([data-state="done"])')) return;
-    if (growth.active || fly.active || (forum?.isOpen ?? false) || (towns?.isOpen ?? false) || guide.isOpen || tutorial.showing || (host.visiting?.() ?? false)) return;
+    if (growth.active || fly.active || (flyForum?.isOpen ?? false) || (towns?.isOpen ?? false) || guide.isOpen || tutorial.showing || (host.visiting?.() ?? false)) return;
     showWhatsNew('start');
   };
 

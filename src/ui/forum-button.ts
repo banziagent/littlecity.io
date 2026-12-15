@@ -31,7 +31,16 @@ function devForum(): string {
 }
 
 /** The forum server's address, without a trailing slash; '' when there is no forum in this build. */
-export const FORUM_URL = (((import.meta.env.VITE_FORUM_URL as string | undefined) ?? '').trim() || devForum()).trim().replace(/\/+$/, '');
+export const FORUM_URL = (((import.meta.env.VITE_FORUM_URL as string | undefined) ?? '').trim() || (devForum() === 'preview' ? '' : devForum())).trim().replace(/\/+$/, '');
+
+/**
+ * The dev preview (yaoderek.github.io/littlecity-dev, tools/publish-dev.sh: built under /littlecity-dev/ with no
+ * forum address; or any build with VITE_DEV_PREVIEW=1; or ?forum=preview in development): there is no Global
+ * Village, but posting from fly mode can be tried. The Post dialog opens with the fly picture as it would, its
+ * button says "Post (preview: not sent)" and nothing is sent; Global Village says it cannot be reached.
+ */
+export const PREVIEW_POST =
+  !FORUM_URL && (/\/littlecity-dev\//.test((import.meta.env.BASE_URL as string | undefined) ?? '') || (import.meta.env.VITE_DEV_PREVIEW as string | undefined) === '1' || devForum() === 'preview');
 
 /** Who the player is on the forum (design, "Who a player is"): its own localStorage key, never part of a town. */
 export const FORUM_KEY = 'lc:forum';
@@ -103,6 +112,8 @@ export interface ForumDeps {
   linkBox?(text: string, link: string): void;
   /** Retake's free seconds began (true) or ended (false), the picture about to be taken again (fly mode flies, then stops). */
   retaking?(on: boolean): void;
+  /** The dev preview (PREVIEW_POST): the Post dialog sends nothing. */
+  preview?: boolean;
 }
 
 /** What the forum module (src/forum/sheet.ts) gives back. */
@@ -134,6 +145,8 @@ export interface ForumButtonOptions {
   changed?(open: boolean): void;
   /** Retake's free seconds began or ended (see ForumDeps). */
   retaking?(on: boolean): void;
+  /** The dev preview (PREVIEW_POST): no button on the ground, no requests; the forum cannot be reached; the Post dialog sends nothing. */
+  preview?: boolean;
   /** Puts "while you were away" on screen (where the banners go); without it the card is never shown. */
   showAway?(card: HTMLElement, news: AwayNews): void;
 }
@@ -245,6 +258,7 @@ export function createForumButton(opts: ForumButtonOptions): ForumButton {
           setBadge: (n) => api.setBadge(n),
           ...(opts.changed ? { changed: opts.changed } : {}),
           ...(opts.retaking ? { retaking: opts.retaking } : {}),
+          ...(opts.preview ? { preview: true } : {}),
         });
         opts.parent.append(controller.el);
         return controller;
@@ -308,7 +322,14 @@ export function createForumButton(opts: ForumButtonOptions): ForumButton {
     get isOpen() {
       return controller?.isOpen ?? false;
     },
-    open: (tab) => withForum((c) => c.open(tab)),
+    open: (tab) => {
+      // The dev preview has no Global Village: the usual line.
+      if (opts.preview) {
+        opts.say(t("Global Village can't be reached right now."));
+        return Promise.resolve(false);
+      }
+      return withForum((c) => c.open(tab));
+    },
     openPost: (id) => void withForum((c) => c.openPost(id)),
     visitLink: (id) => void withForum((c) => c.visitLink(id)),
     publish: () => withForum((c) => c.publish()),
@@ -323,10 +344,10 @@ export function createForumButton(opts: ForumButtonOptions): ForumButton {
     frame() {
       // Not under the loading drawing; and once the town has been on screen, the loading drawing does not come back.
       if (!shownOnce && !loading()) shownOnce = true;
-      // (Fly mode puts it away with the rest of the interface: ui.css, .lc-flying.)
-      const show = shownOnce;
+      // (Fly mode puts it away with the rest of the interface: ui.css, .lc-flying.) None on the dev preview.
+      const show = shownOnce && !opts.preview;
       if (card.hasAttribute('hidden') === show) card.toggleAttribute('hidden', !show);
-      if (shownOnce && !newsAsked) askNews();
+      if (shownOnce && !newsAsked && !opts.preview) askNews();
     },
   };
   return api;
