@@ -573,6 +573,8 @@ export function createInterface(host: InterfaceHost): Interface {
       return null;
     }
   })();
+  // Read before this visit writes anything of its own (the dots, the tutorial): a first-time player is told apart from a returning one.
+  const whatsNewAtStart = whatsNewDue(store);
   /** Where the player's last edit was, in the town: the words for a building the dressing holds float there. */
   let handAt: Vec3 | null = null;
   const unlockNotes = createUnlockNotes(view, (id) => {
@@ -1859,7 +1861,7 @@ export function createInterface(host: InterfaceHost): Interface {
   };
   {
     // Browser tests and captures are "returning players" (they mark the welcome seen): not for them unless asked.
-    const due = page.get('whatsnew') === '1' ? 'show' : automatedPage ? 'none' : whatsNewDue(store);
+    const due = page.get('whatsnew') === '1' ? 'show' : automatedPage ? 'none' : whatsNewAtStart;
     // Never over a scenario, someone's post or a shared town, or a preview: it waits for an ordinary visit.
     const special = scenarioPage || page.has('post') || page.has('flypost') || page.has('mischief') || location.hash.startsWith('#t=');
     if (due === 'mark') rememberWhatsNew(store);
