@@ -48,20 +48,21 @@ export const WHATS_NEW: readonly WhatsNewItem[] = [
     picture: 'fly-post',
     try: { kind: 'fly' },
   },
-  // ── SLOT: agent "pieces" (feat/v11-pieces). When the three are on the tray: ready: true, a line
-  //    (t(), all 9 languages), picture: 'new-pieces' (public/whatsnew/new-pieces.webp, 240 × 150) and
-  //    try: { kind: 'almanac', entry: 'monument' }.
   {
     id: 'new-pieces',
-    ready: false,
+    ready: true,
     title: () => t('New buildings: the Monument, the Flag, the Cannon'),
+    line: () => t("On the Ground tab. Cannons fire on raiders' boats."),
+    picture: 'new-pieces',
+    try: { kind: 'almanac', entry: 'cannon' },
   },
-  // ── SLOT: the quarry, sawpit and barracks in the Almanac. When they are: ready: true, a line, a
-  //    picture and try: { kind: 'almanac', entry: '<the first one’s id>' }.
   {
     id: 'new-almanac',
-    ready: false,
+    ready: true,
     title: () => t('New in the Almanac: quarry, sawpit, barracks'),
+    line: () => t('They form by themselves: a small house with a yard by a cliff, by the woods, or a fenced drill yard.'),
+    picture: 'new-almanac',
+    try: { kind: 'almanac', entry: 'barracks' },
   },
 ];
 

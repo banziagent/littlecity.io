@@ -41,10 +41,8 @@ describe('who sees it', () => {
 describe('the list', () => {
   const ready = WHATS_NEW.filter((i) => i.ready);
 
-  test('posting from the sky is on, first; the slots for the new buildings and the Almanac wait', () => {
-    expect(WHATS_NEW[0]!.id).toBe('fly-post');
-    expect(ready.map((i) => i.id)).toEqual(['fly-post']);
-    expect(WHATS_NEW.map((i) => i.id)).toEqual(expect.arrayContaining(['new-pieces', 'new-almanac']));
+  test('1.1: posting from the sky first, then the new buildings and the new Almanac entries', () => {
+    expect(ready.map((i) => i.id)).toEqual(['fly-post', 'new-pieces', 'new-almanac']);
   });
 
   test('every item on the card has a title, a line, its picture in public/whatsnew and a Try it', () => {
