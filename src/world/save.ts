@@ -34,6 +34,17 @@
 //         different version".
 //
 //   Grown towns come out about 40% shorter than the old encoder made them.
+//
+// ── Version 6 (2026-12-15, Little City 1.1): the Cannon, the Flag and the Monument ──
+//
+//   Version 5 byte for byte, header included but for the version byte, with one
+//   more kind of value: the kind field's last value (15, which no kind has), then
+//   the piece's place in codec5.ts PLACED_MORE (cannon, flag, monument) in two
+//   bits. Only a town with one of the three is written as version 6; every other
+//   town is written exactly as before (version 5, or 1 to 4 when shorter), so
+//   every code made before 1.1, and every one made since without the three,
+//   is the same code. A build from before 1.1 meets version 6 and says the town
+//   is from another version. The deflated versions have no room for the three.
 //   The checksum is what refuses a damaged code: a range decoder reads any
 //   bytes as some bits, so every value is also checked as it is read.
 //
@@ -94,7 +105,7 @@ import { EDGE_KINDS, FLOOR_KINDS, PALETTE_SIZE, type EdgeKind, type FloorKind } 
 import type { Block, Rot, World } from '@/core/world';
 import { isHouseStyle } from '@/style/houses';
 import { LAND_MAX, landEditable } from '@/terrain/land';
-import { Bad, decodeBody, encodeBody, LOW, PLACED, SECTION_LAND, SECTION_RUINS } from './codec5';
+import { Bad, decodeBody, encodeBody, hasMorePieces, LOW, PLACED, SECTION_LAND, SECTION_RUINS } from './codec5';
 import { isRuin, savedRuin } from './damage';
 import { deflateRaw, fromBase64Url, inflateRaw, toBase64Url } from './deflate';
 
@@ -112,6 +123,8 @@ const VERSION_3 = 3;
 const VERSION_4 = 4;
 /** Everything range-coded under learned contexts (codec5.ts). */
 const VERSION_5 = 5;
+/** Version 5 with the Cannon, the Flag and the Monument (codec5.ts PLACED_MORE); written only for a town with one. */
+const VERSION_6 = 6;
 /** Section flags (versions 4 and 5) and the kind codes are codec5.ts's: one list for every version. */
 const KNOWN_SECTIONS = SECTION_LAND | SECTION_RUINS;
 
@@ -193,17 +206,21 @@ function sortedKeys<K extends number>(m: ReadonlyMap<K, unknown>): K[] {
  */
 export function encodeTown(w: World): string {
   const ranged = encodeRanged(w);
-  // Only version 5 holds a town taller than the old 32 storeys (its tall section).
-  if (isTall(w)) return ranged;
+  // Only version 5 holds a town taller than the old 32 storeys (its tall section), and only version 6 the Empire pieces.
+  if (isTall(w) || hasMorePieces(w)) return ranged;
   const deflated = encodeDeflated(w);
   return deflated.length < ranged.length ? deflated : ranged;
 }
 
-/** Version 5: "LC" 5 | checksum (u32 LE, of everything after it) | seed (i32 LE) | range-coded body. */
+/**
+ * Version 5: "LC" 5 | checksum (u32 LE, of everything after it) | seed (i32 LE) | range-coded body.
+ * A town with a Cannon, Flag or Monument is written the same way as version 6.
+ */
 export function encodeRanged(w: World, moreFlags = 0): string {
-  const body = encodeBody(w, moreFlags);
+  const six = hasMorePieces(w);
+  const body = encodeBody(w, moreFlags, six);
   const all = new Uint8Array(11 + body.length);
-  all.set([0x4c, 0x43, VERSION_5]);
+  all.set([0x4c, 0x43, six ? VERSION_6 : VERSION_5]);
   const seed = w.seed | 0;
   for (let i = 0; i < 4; i++) all[7 + i] = (seed >>> (8 * i)) & 0xff;
   all.set(body, 11);
@@ -223,9 +240,11 @@ export function isTall(w: World): boolean {
 /**
  * The deflated format: version 1, 2, 3 or 4, the lowest that holds the town. These versions were
  * made for the 32-storey world and are read only up to level 31: a taller town is not written this way
- * (encodeTown writes version 5), and what this makes of one does not open.
+ * (encodeTown writes version 5), and what this makes of one does not open. Nor have they a kind for the
+ * Cannon, the Flag or the Monument (encodeTown writes version 6): such a town is refused here.
  */
 export function encodeDeflated(w: World): string {
+  if (hasMorePieces(w)) throw new Error('a town with a Cannon, Flag or Monument is written as version 6 only');
   const version = deflatedVersion(w);
   const p = new Writer();
   p.u32(w.seed | 0);
@@ -364,10 +383,10 @@ function readSections(r: Reader, out: { terrainEdits?: Map<number, number> }, or
 }
 
 /** The version encodeTown writes for this town. */
-export function codecVersion(w: World): 1 | 2 | 3 | 4 | 5 {
+export function codecVersion(w: World): 1 | 2 | 3 | 4 | 5 | 6 {
   return versionOf(encodeTown(w));
 }
-const versionOf = (code: string): 1 | 2 | 3 | 4 | 5 => fromBase64Url(code.slice(0, 4))![2] as 1 | 2 | 3 | 4 | 5;
+const versionOf = (code: string): 1 | 2 | 3 | 4 | 5 | 6 => fromBase64Url(code.slice(0, 4))![2] as 1 | 2 | 3 | 4 | 5 | 6;
 
 /** The deflated format's version for a town: 4 with reshaped land or a damaged block, 3 on generator 2's island, else 2 if any block has a house style, else 1. */
 export function deflatedVersion(w: World): 1 | 2 | 3 | 4 {
@@ -398,7 +417,7 @@ function decode(code: string): DecodeResult {
   if (!bytes || bytes.length < 2 || bytes[0] !== 0x4c || bytes[1] !== 0x43) return { ok: false, reason: NOT_A_TOWN };
   if (bytes.length < 3) return { ok: false, reason: DAMAGED };
   const version = bytes[2];
-  if (version === VERSION_5) return decode5(bytes);
+  if (version === VERSION_5 || version === VERSION_6) return decode5(bytes, version === VERSION_6);
   if (version !== VERSION_1 && version !== VERSION_2 && version !== VERSION_3 && version !== VERSION_4) return { ok: false, reason: OTHER_VERSION };
   if (bytes.length < 8) return { ok: false, reason: DAMAGED };
   const head = new Reader(bytes.subarray(3, 7));
@@ -493,14 +512,15 @@ function decode(code: string): DecodeResult {
 }
 
 /** Version 5: "LC" 5 | checksum (u32 LE, of everything after it) | seed (i32 LE) | range-coded body. */
-function decode5(bytes: Uint8Array): DecodeResult {
+/** Version 5, or with `six` version 6 (the same but for the Empire pieces after the kind field's escape). */
+function decode5(bytes: Uint8Array, six = false): DecodeResult {
   if (bytes.length < 11) return { ok: false, reason: DAMAGED };
   const head = new Reader(bytes.subarray(3, 11));
   const sum = head.u32();
   const seed = head.u32() | 0;
   if (checksum(bytes.subarray(7)) !== sum) return { ok: false, reason: DAMAGED };
   try {
-    return { ok: true, world: decodeBody(bytes.subarray(11), seed) };
+    return { ok: true, world: decodeBody(bytes.subarray(11), seed, six) };
   } catch (e) {
     return { ok: false, reason: e instanceof Bad && e.otherVersion ? OTHER_VERSION : DAMAGED };
   }

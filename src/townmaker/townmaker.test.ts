@@ -37,6 +37,8 @@ const ROLES = [
   'basketball-court', 'tennis-court', 'football-pitch', 'bowling-green', 'croquet-lawn', 'boules-court', 'running-track', 'kickabout-green',
   // the container port (src/vocab/port.vocab.ts)
   'port',
+  // Empire's pieces, Free build's too since 1.1 (src/vocab/empire-pieces.vocab.ts, empire-work.vocab.ts)
+  'cannon', 'flagstaff', 'monument',
 ] as const satisfies readonly Role[];
 type Unlisted = Exclude<Role, (typeof ROLES)[number]>;
 const allListed: Unlisted extends never ? true : Unlisted = true;
@@ -237,7 +239,11 @@ function survey(): Surveyed[] {
  * Roles the generator does not try to place, and why (asserted absent from
  * the expectation, listed so a new stamp can take them off).
  */
-const NOT_PLACED: Record<string, string> = {};
+const NOT_PLACED: Record<string, string> = {
+  cannon: 'An Empire piece (empireOnly; on Free build\'s tray by hand only since 1.1): Grow a town never places a Cannon',
+  flagstaff: 'An Empire piece (empireOnly; on Free build\'s tray by hand only since 1.1): Grow a town never places a Flag',
+  monument: 'An Empire piece (empireOnly; on Free build\'s tray by hand only since 1.1): Grow a town never places a Monument',
+};
 
 describe('grow a town: the survey (seeds 1 to 30, both generators)', () => {
   test('every character is rolled somewhere', () => {
@@ -336,7 +342,7 @@ describe('grow a town: the survey (seeds 1 to 30, both generators)', () => {
     }
     console.log(`guide entries never grown: ${missing.join(', ') || 'none'}`);
     // Entries that need the player's hand (digging a river, painting a croquet lawn) may stay missing.
-    const allowed = new Set(['dug-river', 'croquet-lawn', 'boules-court', 'running-track', 'kickabout-green', 'wedding', 'market-day', 'garrison', 'rider', 'cog', 'ships']);
+    const allowed = new Set(['cannon', 'flag', 'monument', 'dug-river', 'croquet-lawn', 'boules-court', 'running-track', 'kickabout-green', 'wedding', 'market-day', 'garrison', 'rider', 'cog', 'ships']);
     expect(missing.filter((m) => !allowed.has(m))).toEqual([]);
   });
 

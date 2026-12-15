@@ -3,13 +3,15 @@
 // means identical geometry and the renderer can skip the rebuild.
 
 import { above, below, columnIndex, DIR4, inColumnBounds, keyX, keyZ, neighbor, NO_CELL, type CellKey } from '@/core/grid';
-import { ALL_KINDS } from '@/core/kinds';
+import { ALL_KINDS, EMPIRE_KINDS } from '@/core/kinds';
 import { hashCombine, hashString } from '@/core/rand';
 import type { Actor, Anchor, DressingPlan, Prop, ShapePlan, Socket, Structure, Support } from '../plan';
 import { structureStyle } from '../structures';
 
+// EMPIRE-REQUEST(pieces): Empire's kinds come after the floors, so every Free build code (and so
+// every Free build hash) is what it was.
 const KIND_CODE = new Map<string, number>(
-  [...ALL_KINDS, 'path', 'plaza', 'garden', 'field'].map((k, i) => [k, i + 1] as const),
+  [...ALL_KINDS, 'path', 'plaza', 'garden', 'field', ...EMPIRE_KINDS].map((k, i) => [k, i + 1] as const),
 );
 
 function hashParams(params: object | undefined): number {

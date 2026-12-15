@@ -46,9 +46,15 @@ const CATCH: Record<Kind, number> = {
   pillar: 0.02,
   wall: 0.02,
   fountain: 0,
+  // The Empire pieces (Free build's too since 1.1). A cannon's carriage is oak and smoulders; a Flag's
+  // cloth and pole burn like a stall's awning (in Empire a Flag takes no harm at all: Empire's rule).
+  cannon: 0.3,
+  flag: 0.8,
+  // The Monument is marble: it scorches, it never catches.
+  monument: 0,
 };
 /** Kinds that only ever scorch. */
-const STONE = new Set<Kind>(['arch', 'stairs', 'tower', 'lighthouse', 'marble', 'pillar', 'wall', 'fountain']);
+const STONE = new Set<Kind>(['arch', 'stairs', 'tower', 'lighthouse', 'marble', 'pillar', 'wall', 'fountain', 'monument']);
 /** House styles (style.houses) built of timber and thatch burn like kindling; stone-faced ones less. */
 const STYLE_CATCH: Record<number, number> = { 1: 0.65, 2: 1, 3: 1, 4: 0.55, 5: 0.95, 6: 0.5 };
 

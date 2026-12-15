@@ -216,6 +216,20 @@ describe('posting', () => {
     expect((await post(me.secret, { code: town(9, 1500) })).status).toBe(201);
   });
 
+  test('a town with a Cannon, a Flag and a Monument (version 6, Little City 1.1) is taken and given back as it was', async () => {
+    const me = await player();
+    const blocks = new Map([
+      [key(12, 1, 12), { kind: 'cannon' as const, color: 0, rot: 0 as const, seq: 1 }],
+      [key(14, 1, 12), { kind: 'flag' as const, color: 4, rot: 0 as const, seq: 2 }],
+      [key(16, 1, 12), { kind: 'monument' as const, color: 0, rot: 0 as const, seq: 3 }],
+    ]);
+    const code = encodeTown({ ...emptyWorld(3), blocks, nextSeq: 4 });
+    expect(Buffer.from(code.slice(0, 4), 'base64url')[2]).toBe(6);
+    const r = await post(me.secret, { code });
+    expect(r.status).toBe(201);
+    expect((await call('GET', `/v1/posts/${r.json.id}`)).json.code).toBe(code);
+  });
+
   test('pictures: a JPEG of at most 640 × 400 and 300 KB, nothing else', async () => {
     const me = await player();
     const refused = async (picture: unknown) => expect((await post(me.secret, { picture })).json).toEqual({ error: typeof picture === 'string' ? ERRORS.badPicture : ERRORS.badRequest });
