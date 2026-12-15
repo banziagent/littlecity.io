@@ -10,6 +10,8 @@ import harbour from '../core/grown-harbour.scenario';
 export default scenario({
   ...harbour,
   name: 'v11-pieces-raid',
+  // Opens on the town's own bay, where a raid lands (the heart of the town is about (31, 11)).
+  cameras: [{ name: 'bay', yaw: 45, pitch: 34, zoom: 2.6, target: [34, 1, 12] }, ...(harbour.cameras ?? [])],
   about: 'The grown harbour town with Cannons along its shore and a Flag and a Monument on its squares, for a raid (?raid=now).',
   build(b) {
     harbour.build(b);
