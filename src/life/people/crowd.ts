@@ -313,6 +313,12 @@ export interface Crowd {
    */
   ashore(x: number, y: number, z: number, heading: number, look: number): Person | null;
   /**
+   * Empire (a gun's crew called in a raid): somebody indoors (at home, or visiting) is inside another building
+   * instead, ready to come out at its `door` (the nearest one to the gun) when next sent anywhere. False if they
+   * are not indoors.
+   */
+  emerge(p: Person, door: NavDoor): boolean;
+  /**
    * Mischief (the UFO): somebody who was not one of the town's people out of doors (a sailor off a ship's deck),
    * standing at (x, y, z) off the walking graph, for the caller to take off their feet at once (thrower.grab).
    * Set down in town, they are as somebody come ashore: into town and in at the nearest door.
@@ -2291,6 +2297,18 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       p.poseTime = 0;
       p.timer = 0.4 + r(p, 'settle') * 0.6;
       p.trips++;
+    },
+    emerge(p, door) {
+      if ((p.mode !== 'home' && p.mode !== 'visit') || !nav || door.node < 0) return false;
+      if (p.mode === 'home') setHome(p.home, -1);
+      standAt(p, door.node);
+      p.mode = 'visit';
+      p.visible = false;
+      p.inside = door;
+      p.goal = null;
+      p.want = null;
+      p.timer = 0;
+      return true;
     },
     rethink(p) {
       if (p.mode === 'home' || p.mode === 'linger' || p.mode === 'visit' || p.mode === 'wait') p.timer = Math.min(p.timer, 0);

@@ -1176,6 +1176,8 @@ export class Raid {
       if (p.mode === 'walk' && p.walk && p.walk[p.at]!.kind !== 'move') continue;
       for (const q of board.crowd.people) {
         if (q.raider || q.child || !q.visible || q.scuffle || q.leaving || (q.mode !== 'walk' && q.mode !== 'linger')) continue;
+        // A gunner at (or running to) a cannon stays at the gun: it is the town's fight.
+        if ((q.goal?.errand?.tag ?? '').startsWith('cannon:') || board.plans.get(q)?.chain.id === 'cannon') continue;
         const guard = q.work?.job === 'guard';
         // The bold: a guard, or one in five of the rest.
         if (!guard && rand(q.seed, 'bold') > 0.2) continue;
@@ -1248,7 +1250,8 @@ export class Raid {
       if ((this.fled.get(p) ?? -Infinity) > this.age) continue;
       if (p.mode === 'walk' && p.walk && p.walk[p.at]!.kind !== 'move') continue;
       const tag = p.goal?.errand?.tag ?? '';
-      if (tag.startsWith('fire:') || tag.startsWith('flee:') || tag.startsWith('chase:')) continue;
+      // A gunner sent to a cannon (its plan is the 'cannon' chain's, or the step under way is 'cannon:…') stands to it.
+      if (tag.startsWith('fire:') || tag.startsWith('flee:') || tag.startsWith('chase:') || tag.startsWith('cannon:') || board.plans.get(p)?.chain.id === 'cannon') continue;
       const d = near(p.x, p.z);
       if (d > RAID.flee) continue;
       this.fled.set(p, this.age + 12);

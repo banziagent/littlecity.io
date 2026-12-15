@@ -740,3 +740,15 @@ window.__lc = {
   /** How sharp the page is drawn: the level in use and the levels (src/render/quality.ts). */
   quality: () => view.quality?.() ?? null,
 };
+
+// ?raid=now (a longship landing) or ?raid=boats: a raid sets out as soon as the town is ready, for a preview
+// of the cannons answering it (Little City 1.1). Tried every half second until the raid comes, for 20 s.
+const raidParam = params.get('raid');
+if (raidParam === 'now' || raidParam === 'boats') {
+  const due = performance.now();
+  const tryRaid = (): void => {
+    const why = raidsOf(view.stage).summon({ at: null, kind: raidParam === 'boats' ? 'boats' : 'landing' });
+    if (why !== null && performance.now() - due < 20_000) setTimeout(tryRaid, 500);
+  };
+  setTimeout(tryRaid, 1500);
+}
