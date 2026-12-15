@@ -7,7 +7,7 @@
 // to give it a picture, add an icon of the same id in ./icons.ts. Without
 // either it lands in the Build drawer with a plain box icon.
 
-import { ALL_KINDS, FLOOR_KINDS, type EdgeKind, type FloorKind, type PlacedKind } from '@/core/kinds';
+import { FLOOR_KINDS, FREE_KINDS, type EdgeKind, type FloorKind, type PlacedKind } from '@/core/kinds';
 import { t } from '@/i18n';
 
 export type PieceId = PlacedKind | FloorKind;
@@ -50,6 +50,11 @@ const pieceInfo = (): Partial<Record<PieceId, { label: string; hint: string; dra
   fence: { label: t('Fence'), hint: t('Fence: the middle of a square, or along its edge'), drawer: 'ground', order: 2 },
   wall: { label: t('Wall'), hint: t('Low wall: the middle of a square, or along its edge'), drawer: 'ground', order: 3 },
   stall: { label: t('Stall'), hint: t('Market stall'), drawer: 'ground', order: 4 },
+  // Little City 1.1: Empire's three pieces, on the Ground drawer after the stall (the Build drawer has ten,
+  // as many as keys 1–9 and 0 reach); like the stall each stands alone on a walkable top.
+  cannon: { label: t('Cannon'), hint: t("Cannon: fires on raiders' ships, on a tower, a wall top or the shore"), drawer: 'ground', order: 5 },
+  flag: { label: t('Flag'), hint: t('Flag: flies its colour high over the roofs'), drawer: 'ground', order: 6 },
+  monument: { label: t('Monument'), hint: t('Monument: a marble column with a lamp held high, for the town to be proud of'), drawer: 'ground', order: 6.5 },
   tree: { label: t('Tree'), hint: t('Tree'), drawer: 'nature', order: 0 },
   garden: { label: t('Garden'), hint: t('Garden'), drawer: 'nature', order: 1 },
   fountain: { label: t('Fountain'), hint: t('Fountain'), drawer: 'nature', order: 2 },
@@ -80,9 +85,9 @@ export const DRAWER_IDS: readonly DrawerId[] = ['build', 'ground', 'nature', 'to
 
 const titleCase = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Every piece the kind table knows, Auto first. */
+/** Every piece Free build's tray offers, Auto first (1.1: Empire's three after the fourteen). */
 export function allPieceIds(): PieceId[] {
-  return ['auto', ...ALL_KINDS, ...FLOOR_KINDS];
+  return ['auto', ...FREE_KINDS, ...FLOOR_KINDS];
 }
 
 export function isToolId(id: ItemId): id is ToolId {

@@ -25,6 +25,8 @@ export function timbreFor(kind: Kind | undefined): Timbre {
     case 'house':
     case 'stairs':
     case 'fence':
+    case 'cannon':
+    case 'flag':
       return 'wood';
     case 'tower':
     case 'lighthouse':
@@ -35,6 +37,7 @@ export function timbreFor(kind: Kind | undefined): Timbre {
     case 'pillar':
     case 'wall':
     case 'fountain':
+    case 'monument':
       return 'stone';
     case 'tree':
       return 'leaf';

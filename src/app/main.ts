@@ -34,6 +34,7 @@ import type { LifeRuntime } from '@/life/api';
 import { createLife } from '@/life/runtime';
 import { mischiefGap, mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
+import { cannonsOf } from '@/life/cannon/guns';
 import { applyCalendar } from '@/life/season';
 import { createSignals, type TownSignals } from '@/life/signals';
 import { createTownView, type CameraPose } from '@/render/index';
@@ -740,7 +741,21 @@ window.__lc = {
   mischief,
   /** The raid (src/life/raid): `raids.summon({ at, kind })`, `raids.current`. */
   raids: raidsOf(view.stage),
+  /** The town's cannons in a raid (src/life/cannon/guns.ts), or null with no Cannon: `.guns`, `.tally`. */
+  cannons: () => cannonsOf(view.stage),
   music,
   /** How sharp the page is drawn: the level in use and the levels (src/render/quality.ts). */
   quality: () => view.quality?.() ?? null,
 };
+
+// ?raid=now (a longship landing) or ?raid=boats: a raid sets out as soon as the town is ready, for a preview
+// of the cannons answering it (Little City 1.1). Tried every half second until the raid comes, for 20 s.
+const raidParam = params.get('raid');
+if (raidParam === 'now' || raidParam === 'boats') {
+  const due = performance.now();
+  const tryRaid = (): void => {
+    const why = raidsOf(view.stage).summon({ at: null, kind: raidParam === 'boats' ? 'boats' : 'landing' });
+    if (why !== null && performance.now() - due < 20_000) setTimeout(tryRaid, 500);
+  };
+  setTimeout(tryRaid, 1500);
+}

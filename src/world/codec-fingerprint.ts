@@ -11,14 +11,15 @@
 // written with each section flag, read back), so a new section or version can't be forgotten here.
 
 import { EDGE_KINDS, FLOOR_KINDS } from '@/core/kinds';
-import { PLACED } from './codec5';
+import { key } from '@/core/grid';
+import { PLACED, PLACED_MORE } from './codec5';
 import { fromBase64Url, toBase64Url } from './deflate';
 import { decodeTown, encodeRanged } from './save';
 import { emptyWorld } from './world';
 
 /** What the fingerprint is made of. */
 export interface CodecFacts {
-  /** The version byte the newest encoder writes. */
+  /** The newest version byte the encoder writes (6 since 1.1: a town with a Cannon, Flag or Monument). */
   version: number;
   /** The section flags the decoder knows, as one number. */
   sections: number;
@@ -33,7 +34,9 @@ const PROBED_BITS = 16;
 /** The facts of the codec this build carries. */
 export function codecFacts(): CodecFacts {
   const empty = emptyWorld(1);
-  const version = fromBase64Url(encodeRanged(empty).slice(0, 4))![2]!;
+  // The newest version: the one a town with every kind the codec knows is written as.
+  const full = { ...empty, blocks: new Map([[key(10, 1, 10), { kind: PLACED_MORE[0]!, color: 0, rot: 0 as const, seq: 1 }]]), nextSeq: 2 };
+  const version = Math.max(fromBase64Url(encodeRanged(empty).slice(0, 4))![2]!, fromBase64Url(encodeRanged(full).slice(0, 4))![2]!);
   // A code of a version no decoder knows: the reason it gets is the "different version" line.
   const future = decodeTown(toBase64Url(new Uint8Array([0x4c, 0x43, 0xff, 0, 0, 0, 0, 0, 0, 0, 0])));
   const otherVersion = future.ok ? '' : future.reason;
@@ -49,7 +52,7 @@ export function codecFacts(): CodecFacts {
     }
     if (known) sections |= 1 << bit;
   }
-  return { version, sections, placed: PLACED, floors: FLOOR_KINDS, edges: EDGE_KINDS };
+  return { version, sections, placed: [...PLACED, ...PLACED_MORE], floors: FLOOR_KINDS, edges: EDGE_KINDS };
 }
 
 /** Twelve hex digits from the facts (two 32-bit FNV-1a hashes of their text, the second seeded differently). */

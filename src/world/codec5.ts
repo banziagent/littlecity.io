@@ -48,7 +48,16 @@ export const PLACED: readonly PlacedKind[] = [
   'auto', 'house', 'tower', 'lighthouse', 'arch', 'dock', 'marble', 'pillar',
   'stairs', 'windmill', 'tree', 'fountain', 'stall', 'fence', 'wall',
 ];
+/**
+ * Version 6 (Little City 1.1): the kinds past the four-bit field, the Empire pieces Free build has too.
+ * In a version 6 body the kind field's last value (ESCAPE, 15, never a kind in PLACED) is followed by
+ * the piece's place in this list (two bits, under a context of its own). Append only, like PLACED.
+ * A version 5 body never holds ESCAPE: there it is a damaged code, as it always was.
+ */
+export const PLACED_MORE: readonly PlacedKind[] = ['cannon', 'flag', 'monument'];
 const KIND_BITS = 4;
+const ESCAPE = (1 << KIND_BITS) - 1;
+const MORE_BITS = 2;
 const FLOOR_BITS = 3;
 const EDGE_BITS = 2;
 const N = 48;
@@ -105,6 +114,8 @@ const C = {
   tallRuined: take(1),
   tallFloors: take(1),
   tallEdges: take(UINT_CONTEXTS),
+  // Version 6 (appended: the slots above are as they were): which piece past the kind field.
+  more: take(1 << MORE_BITS),
 };
 const CONTEXTS = size;
 /** A step (each axis −64 to 63) as one number. */
@@ -122,8 +133,14 @@ interface Decoded {
   terrainEdits?: Map<number, number>;
 }
 
-/** Codes (src given) or reads (src null) a town body. */
-function walk(c: Coder, src: World | null, moreFlags = 0): Decoded {
+/** Does the town hold a piece only version 6 can write (PLACED_MORE)? */
+export function hasMorePieces(w: World): boolean {
+  for (const b of w.blocks.values()) if (PLACED_MORE.includes(b.kind)) return true;
+  return false;
+}
+
+/** Codes (src given) or reads (src null) a town body; `more`: a version 6 body (the kinds of PLACED_MORE after ESCAPE). */
+function walk(c: Coder, src: World | null, moreFlags = 0, more = false): Decoded {
   const enc = src !== null;
   const terrainGen: 1 | 2 = c.bit(C.gen, src?.terrainGen === 2 ? 1 : 0) ? 2 : 1;
 
@@ -188,8 +205,10 @@ function walk(c: Coder, src: World | null, moreFlags = 0): Decoded {
     followed.set(lastMove, moveKey(pdx, pdy, pdz));
     [px, py, pz] = [x!, y!, z!];
     const below = y! > 0 ? indexOf.get(key(x!, y! - 1, z!)) : undefined;
-    const k = sym(c, C.kind + (below !== undefined ? 16 + kinds[below]! : pk) * SYM_KIND, tb ? PLACED.indexOf(tb.kind) : 0, KIND_BITS);
-    const kind = PLACED[k];
+    const tMore = tb && more ? PLACED_MORE.indexOf(tb.kind) : -1;
+    const k = sym(c, C.kind + (below !== undefined ? 16 + kinds[below]! : pk) * SYM_KIND, tb ? (tMore >= 0 ? ESCAPE : PLACED.indexOf(tb.kind)) : 0, KIND_BITS);
+    // Version 6: ESCAPE, then which of PLACED_MORE. Every such piece shares ESCAPE's contexts after it.
+    const kind = k === ESCAPE && more ? PLACED_MORE[sym(c, C.more, Math.max(tMore, 0), MORE_BITS)] : PLACED[k];
     if (kind === undefined) damaged();
     const cctx = below !== undefined && kinds[below] === k ? colors[below]! : k === pk ? 8 + pc : 16 + k;
     const color = sym(c, C.color + cctx * 8, tb ? tb.color : 0, 3);
@@ -388,16 +407,21 @@ function walk(c: Coder, src: World | null, moreFlags = 0): Decoded {
   return out;
 }
 
-/** The body of a version 5 code for this town. `moreFlags` sets section flags with nothing behind them (tests: a section from a later version). */
-export function encodeBody(w: World, moreFlags = 0): Uint8Array {
+/**
+ * The body of a version 5 code for this town, or with `more` of a version 6 code (the town may hold the
+ * pieces of PLACED_MORE). `moreFlags` sets section flags with nothing behind them (tests: a section
+ * from a later version).
+ */
+export function encodeBody(w: World, moreFlags = 0, more = false): Uint8Array {
+  if (!more && hasMorePieces(w)) throw new Error('a town with a Cannon, Flag or Monument needs version 6');
   const e = new RangeEncoder(CONTEXTS);
-  walk(e, w, moreFlags);
+  walk(e, w, moreFlags, more);
   return e.finish();
 }
 
-/** The town in a version 5 body (seed from the header). Throws Bad, or anything else, if it is not one. */
-export function decodeBody(body: Uint8Array, seed: number): World {
-  const d = walk(new RangeDecoder(body, CONTEXTS), null);
+/** The town in a version 5 body, or with `more` a version 6 body (seed from the header). Throws Bad, or anything else, if it is not one. */
+export function decodeBody(body: Uint8Array, seed: number, more = false): World {
+  const d = walk(new RangeDecoder(body, CONTEXTS), null, 0, more);
   let world: World = { version: 1, seed, nextSeq: d.nextSeq, blocks: d.blocks, floors: d.floors, edges: d.edges };
   if (d.terrainGen === 2) world = { ...world, terrainGen: 2 };
   if (d.terrainEdits) world = { ...world, terrainEdits: d.terrainEdits };

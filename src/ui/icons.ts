@@ -179,6 +179,30 @@ const DRAWINGS: Record<string, string> = {
     `<g stroke-width="1.3" fill="${C.red}"><path d="M9.6 8.8 L14.4 8.8 L11.6 20 Q8.5 23.4 5.4 20 Z"/>` +
     `<path d="M19.3 8.7 L24.1 8.7 L24 20 Q20.9 23.4 17.8 20 Z"/><path d="M28.9 8.7 L33.8 8.6 L36.4 19.9 Q33.3 23.4 30.2 19.9 Z"/></g>`,
 
+  // Empire's two pieces (pieces owner): a bronze gun on a red carriage, and the flagstaff.
+  cannon:
+    `<path d="M9 33.6 L26.4 27.4 L30 31.8 L13.2 38.4 Z" fill="${C.redDark}"/>` +
+    `<path d="M12.4 27.6 Q10.6 25 12.6 22.8 L35.6 12 Q38.6 10.8 40 13.6 Q41.2 16.4 38.4 18 L16.6 30.6 Q13.8 31.4 12.4 27.6 Z" fill="${C.yellow}"/>` +
+    `<path d="M38.4 11.6 Q42.6 12.4 41.4 17.4" stroke-width="2.4"/><path ${thin} d="M20.4 22.2 L23 27 M31.6 15.4 L33.2 19"/>` +
+    `<circle cx="25.4" cy="33" r="7.6" fill="${C.wood}"/><path ${thin} d="M25.4 25.6 L25.4 40.4 M18 33 L32.8 33 M20.2 27.8 L30.6 38.2 M30.6 27.8 L20.2 38.2"/>` +
+    `<circle cx="25.4" cy="33" r="2" fill="${C.ink}"/>` +
+    `<g fill="${C.ink}" stroke-width="1.2"><circle cx="37.2" cy="39.2" r="2.6"/><circle cx="42.4" cy="39.2" r="2.6"/><circle cx="39.8" cy="35" r="2.6"/></g>`,
+
+  flag:
+    `<path d="M15 41.6 L15.4 38.2 L23.4 38.2 L23.8 41.6 Z" fill="${C.stoneShade}"/>` +
+    `<path d="M19.4 38.4 L19.4 6.8" stroke-width="2.6"/><circle cx="19.4" cy="5.4" r="2" fill="${C.yellow}"/>` +
+    `<path d="M20.2 8.6 Q29 6.4 36.4 9.4 Q41 11 44 9.6 L39.2 15.4 L44.2 21.6 Q39.6 23 35.6 21.2 Q28.4 18.6 20.2 20.6 Z" fill="${C.red}"/>` +
+    `<path d="M20.2 8.6 Q22.6 8 24.8 7.8 L24.8 19.8 Q22.4 20 20.2 20.6 Z" fill="${C.white}"/>`,
+
+  // Stage 4 (pieces owner): the Monument, a column on a stepped plinth with a figure holding up a lamp.
+  monument:
+    `<path d="M9.4 43.4 L9.6 39.6 L38.4 39.4 L38.6 43.2 Z" fill="${C.stoneShade}"/><path d="M13 39.6 L13.2 36 L34.8 35.8 L35 39.4 Z" fill="${C.stoneShade}"/>` +
+    `<path d="M16.4 36 L16.6 27.4 L31.4 27.2 L31.6 35.8 Z" fill="${C.white}"/><path d="M15.2 27.6 L15.4 25.4 L32.6 25.2 L32.8 27.4 Z" fill="${C.white}"/>` +
+    `<path d="M20.6 25.4 L21.6 12.4 L26.4 12.4 L27.4 25.2 Z" fill="${C.white}"/><path ${thin} d="M23.2 14 L23.2 24"/>` +
+    `<path d="M19.2 12.6 L19.4 10.6 L28.6 10.4 L28.8 12.4 Z" fill="${C.white}"/>` +
+    `<path d="M21.4 10.6 Q21 7.4 22.6 6.4 Q22 4.4 24 3.8 Q26 4.4 25.4 6.4 Q27 7.4 26.6 10.4 Z" fill="${C.white}"/>` +
+    `<path d="M25.4 6.6 L29.6 3.2" stroke-width="1.6"/><path d="M29 3.6 Q30.4 0.6 31.6 3.4 Q30.6 4.6 29 3.6 Z" fill="${C.yellow}"/>`,
+
   fence:
     `<path d="M4.6 23 L43.4 22.6 L43.5 26 L4.7 26.4 Z" fill="${C.white}"/><path d="M4.6 32.4 L43.4 32 L43.5 35.4 L4.7 35.8 Z" fill="${C.white}"/>` +
     picket(7.4) + picket(16.6) + picket(25.8) + picket(35) +

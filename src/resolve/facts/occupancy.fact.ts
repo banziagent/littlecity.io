@@ -2,11 +2,12 @@
 // any rule that scans many cells). Indexed directly by CellKey.
 
 import { columnIndex, key, SIZE_X, SIZE_Z, SIZE_Y } from '@/core/grid';
-import { ALL_KINDS, KINDS, type FloorKind, type Kind } from '@/core/kinds';
+import { EVERY_KIND, KINDS, type FloorKind, type Kind } from '@/core/kinds';
 import { defineFact } from './api';
 
-/** Codes in `Occupancy.kind`: 0 = no block, else ALL_KINDS.indexOf(kind) + 1. */
-export const KIND_CODES: readonly Kind[] = ALL_KINDS;
+/** Codes in `Occupancy.kind`: 0 = no block, else EVERY_KIND.indexOf(kind) + 1 (Free build's kinds first, as they always were). */
+// EMPIRE-REQUEST(pieces): EVERY_KIND, so a cannon or flag cell is not read as empty; Free build's codes are unchanged.
+export const KIND_CODES: readonly Kind[] = EVERY_KIND;
 /** Codes in `Occupancy.floor`: 0 = no floor. */
 export const FLOOR_CODES: readonly (FloorKind | null)[] = [null, 'path', 'plaza', 'garden', 'field'];
 
@@ -39,7 +40,7 @@ export const occupancy = defineFact<Occupancy>('occupancy', (f) => {
       for (let y = 0; y < h; y++) flags[key(x, y, z)] = SOLID | TERRAIN;
     }
   }
-  const codes = new Map(ALL_KINDS.map((k, i) => [k, i + 1] as const));
+  const codes = new Map(EVERY_KIND.map((k, i) => [k, i + 1] as const));
   for (const [c, k] of f.kinds) {
     kind[c] = codes.get(k)!;
     const info = KINDS[k];
@@ -47,5 +48,5 @@ export const occupancy = defineFact<Occupancy>('occupancy', (f) => {
     structure[c] = f.structureAt.get(c) ?? -1;
   }
   for (const [c, k] of f.world.floors) floor[c] = FLOOR_CODES.indexOf(k);
-  return { kind, flags, floor, structure, kindAt: (c) => (c >= 0 && kind[c] ? ALL_KINDS[kind[c]! - 1] : undefined) };
+  return { kind, flags, floor, structure, kindAt: (c) => (c >= 0 && kind[c] ? EVERY_KIND[kind[c]! - 1] : undefined) };
 });
