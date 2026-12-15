@@ -749,6 +749,7 @@ export function createInterface(host: InterfaceHost): Interface {
             root.classList.toggle('lc-forum-open', open);
             // Opened from fly mode: closed, the eye flies on from where it stopped.
             flyPost?.forumChanged(open);
+            showFlyCorner();
           },
           retaking: (on) => flyPost?.retaking(on),
           showAway(card, news) {

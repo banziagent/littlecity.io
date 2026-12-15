@@ -338,6 +338,132 @@ describe('Global Village', () => {
     expect(second).not.toBe(first);
   });
 
+  test('fly mode: the camera (P) posts the view from the sky, the picture is the fly eye exactly as drawn (no interface, not the builder camera); Retake flies; after posting it flies on', async () => {
+    const { page, errors } = await player();
+    type Fly = { phase: string; held: boolean; debug(): { eye: number[] }; testPlace(e: number[], yaw: number, pitch: number): void };
+    const fly = (): Promise<{ phase: string; held: boolean; eye: number[] }> =>
+      page.evaluate(() => {
+        const f = (window as unknown as { __lc: { ui: { fly: Fly } } }).__lc.ui.fly;
+        return { phase: f.phase, held: f.held, eye: f.debug().eye };
+      });
+    await page.evaluate(() => (window as unknown as { __lc: { signals: { hold(p: string): void } } }).__lc.signals.hold('day'));
+    await page.keyboard.press('f');
+    await page.waitForFunction('window.__lc.ui.fly.phase === "flying"');
+    // Low over the water, looking across at the town: a view the builder's camera never shows.
+    await page.evaluate(() => (window as unknown as { __lc: { ui: { fly: Fly } } }).__lc.ui.fly.testPlace([10, 11, 36], -62, -20));
+    await page.waitForSelector('[data-ui="fly-corner"]:not([hidden]) [data-ui="fly-post"]');
+    expect(await page.isVisible('[data-ui="fly-village"]')).toBe(true);
+    const eye = (await fly()).eye;
+
+    await page.keyboard.press('p');
+    await page.waitForSelector('[data-forum="publish"] img[src^="data:image/jpeg"]');
+    // The eye stopped where it was, and stays there while the dialog is open.
+    await page.waitForTimeout(400);
+    expect(await fly()).toEqual({ phase: 'flying', held: true, eye });
+    expect(await page.isHidden('[data-ui="fly-corner"]')).toBe(true);
+    const picture = (await page.getAttribute('[data-forum="publish"] img', 'src'))!;
+
+    /** The town alone as the page draws it now (the interface hidden), a PNG. */
+    const bare = async (): Promise<Buffer> => {
+      const style = await page.addStyleTag({ content: '.lc-ui { visibility: hidden !important; }' });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const shot = await page.screenshot();
+      await style.evaluate((n) => (n as Element).remove());
+      return shot;
+    };
+    /** Mean colour difference (0 to 255) of the picture and a screenshot cut to the picture's 8:5 middle, both seen at 160 × 100. */
+    const unlike = (shot: Buffer): Promise<number> =>
+      page.evaluate(
+        async ([pic, png]) => {
+          const load = async (src: string): Promise<HTMLImageElement> => {
+            const img = new Image();
+            img.src = src;
+            await img.decode();
+            return img;
+          };
+          const [a, b] = await Promise.all([load(pic), load(`data:image/png;base64,${png}`)]);
+          const W = 160, H = 100;
+          const px = (img: HTMLImageElement): Uint8ClampedArray => {
+            const c = document.createElement('canvas');
+            c.width = W;
+            c.height = H;
+            const g = c.getContext('2d')!;
+            const sw = Math.min(img.width, img.height * 1.6), sh = sw / 1.6;
+            g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, W, H);
+            return g.getImageData(0, 0, W, H).data;
+          };
+          const pa = px(a), pb = px(b);
+          let sum = 0;
+          for (let i = 0; i < pa.length; i += 4) sum += (Math.abs(pa[i]! - pb[i]!) + Math.abs(pa[i + 1]! - pb[i + 1]!) + Math.abs(pa[i + 2]! - pb[i + 2]!)) / 3;
+          return sum / (W * H);
+        },
+        [picture, shot.toString('base64')] as const,
+      );
+    const asFlown = await unlike(await bare());
+
+    // Retake: the dialog steps away and the eye flies for the seconds; then it stops again for the new picture.
+    await page.click('[data-forum="retake"]');
+    await page.waitForSelector('[data-forum="retake-chip"]:not([hidden])');
+    expect((await fly()).held).toBe(false);
+    await page.keyboard.down('w');
+    await page.waitForTimeout(600);
+    await page.keyboard.up('w');
+    await page.waitForSelector('[data-forum="retake-chip"]', { state: 'hidden', timeout: 8000 });
+    await page.waitForSelector('[data-forum="publish"]');
+    const moved = await fly();
+    expect(moved.held).toBe(true);
+    expect(moved.eye).not.toEqual(eye);
+    expect(await page.getAttribute('[data-forum="publish"] img', 'src')).not.toBe(picture);
+
+    const pics = (): number => fs.readdirSync(path.join(dataDir, 'pics')).length;
+    const before = fs.existsSync(path.join(dataDir, 'pics')) ? pics() : 0;
+    await page.fill('[data-forum="pub-name"]', 'pilot');
+    await page.click('[data-forum="pub-post"]');
+    // Posted: the forum shuts and the eye flies on from where it stopped; the game's toast says so over the view.
+    await page.waitForSelector('[data-ui="forum-sheet"]', { state: 'hidden' });
+    await page.waitForSelector('[data-ui="toast"]:has-text("Posted")');
+    expect(await fly()).toEqual({ phase: 'flying', held: false, eye: moved.eye });
+    await page.waitForSelector('[data-ui="fly-corner"]:not([hidden])');
+    expect(pics()).toBe(before + 2);
+
+    // Landed, the builder's camera: the fly picture is nothing like it.
+    await page.keyboard.press('Escape');
+    await page.waitForFunction('window.__lc.ui.fly.phase === "off"');
+    const asBuilt = await unlike(await bare());
+    console.log(`fly picture against the fly view ${asFlown.toFixed(1)}, against the builder's view ${asBuilt.toFixed(1)}`);
+    expect(asFlown).toBeLessThan(12);
+    expect(asBuilt).toBeGreaterThan(asFlown * 2.5);
+    expect(pageErrors(errors)).toEqual([]);
+  });
+
+  test('fly mode: Global Village opens over the stopped view, Escape closes it and the eye flies on; a visit from it lands', async () => {
+    const { page, errors } = await player();
+    await page.keyboard.press('f');
+    await page.waitForFunction('window.__lc.ui.fly.phase === "flying"');
+    await page.click('[data-ui="fly-village"]');
+    await page.waitForSelector('[data-ui="forum-sheet"]:not([hidden])');
+    expect(await page.evaluate('window.__lc.ui.fly.held')).toBe(true);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('[data-ui="forum-sheet"]', { state: 'hidden' });
+    expect(await page.evaluate('[window.__lc.ui.fly.phase, window.__lc.ui.fly.held]')).toEqual(['flying', false]);
+
+    // A post of someone else's, visited from the forum opened in flight: landed at once, the visit's banner up.
+    const other = await player('', TOWN_B);
+    const id = await postTown(other.page, 'tom', 'from the ground');
+    await page.click('[data-ui="fly-village"]');
+    await openPost(page, id);
+    await page.click('[data-forum="visit"]');
+    await page.waitForSelector('[data-ui="banner"]:has-text("This is tom\'s town.")');
+    expect(await page.evaluate('[window.__lc.ui.fly.phase, window.__lc.view.getEyeCamera()]')).toEqual(['off', null]);
+    // Visiting: the camera says why it cannot post.
+    await page.keyboard.press('f');
+    await page.waitForFunction('window.__lc.ui.fly.phase === "flying"');
+    await page.keyboard.press('p');
+    await page.waitForSelector('[data-ui="toast"]:has-text("Make a copy first.")');
+    expect(await page.evaluate('[window.__lc.ui.fly.held, window.__lc.ui.forum.isOpen]')).toEqual([false, false]);
+    expect(pageErrors(errors)).toEqual([]);
+  });
+
   test('the server stopped: the forum says it cannot be reached, Try again works once it is back, and the game plays on', async () => {
     const { page, errors } = await player();
     await openForum(page);

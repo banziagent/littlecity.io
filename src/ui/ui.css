@@ -1603,6 +1603,10 @@
   display: flex;
   justify-content: flex-end;
 }
+/* "While you were away" waits under it (on a narrow window the two would meet), and shows once it is put away. */
+.lc-ui:has(.lc-whatsnew) .lc-away {
+  display: none;
+}
 @media (max-width: 640px), (pointer: coarse) {
   .lc-welcome .lc-whatsnew-try {
     min-height: 44px;
