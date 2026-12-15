@@ -9,7 +9,8 @@
 //   the target   a fourth at the straw man in the yard's far corner, lunging at it with his pike now and then
 //
 // Soldiers are drawn as the castle's garrison are (src/life/people/garrison.system.ts): the town's little
-// people in soldierLook, a pike in the right hand, on twos at PERSON.drawRate. Never in the way of anybody: the
+// people in soldierLook, a pike in the right hand, on twos at PERSON.drawRate. A hall half-destroyed or worse
+// (mischief) has nobody at drill until it is mended. Never in the way of anybody: the
 // yard is fenced, and only they are in it. Caps: 3 barracks drawn (1 on a phone, none at the rough levels).
 
 import type { Mat4Like } from '@/core/mat4';
@@ -23,6 +24,7 @@ import { applyHold } from '@/parts/people/hands';
 import { buildPerson, PIECES, rigOf, soldierLook, type Look, type Rig } from '@/parts/people/person';
 import { poseOf, rigMatrices, type Pose } from '@/parts/people/pose';
 import type { ShapePlan } from '@/resolve/plan';
+import { ruinedStructures } from '@/resolve/ruins';
 import { barracksColour } from '@/rules/decoration/K11.barracks.rule';
 import { barracksOf, DRILL_OUT, type BarracksYard } from '@/rules/roles/barracks.lib';
 import { PERSON } from '@/style/people';
@@ -194,7 +196,8 @@ export default defineSystem<State>({
     st.shape = next.shape;
     const old = new Map(st.list.map((b) => [b.key, b] as const));
     const most = rough() ? 0 : capFor(3, 1, 0);
-    st.list = barracksOf(next.shape).map((y, i) => {
+    const ruined = ruinedStructures(next.shape);
+    st.list = barracksOf(next.shape).filter((y) => !ruined.has(y.house)).map((y, i) => {
       const p = plan(next.shape, y);
       const was = old.get(p.key);
       old.delete(p.key);

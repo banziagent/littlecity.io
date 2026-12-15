@@ -11,6 +11,8 @@
 //              minute's cut, up to six, two to begin with
 //
 // The yards form with the props as the player lays the yard: its people are there with it, already at work.
+// A yard whose house is half-destroyed or worse (mischief, src/resolve/ruins.ts) stops: nobody works there and
+// its stock is gone, until the house is mended.
 // Caps: crews drawn 6 (3 on a phone, none at the rough levels, where only the stock and the saw show).
 //
 // lights/main: its yards.system.ts runs the yards where an empire is on the stage; there this system must stand
@@ -22,6 +24,7 @@ import { toolMesh } from '@/parts/people/extras';
 import { poseOf, type Pose } from '@/parts/people/pose';
 import { LOG, LOGS, logsMesh, pickMesh, pitSawMesh, planksMesh, RACK, SAW, STACK, stonesMesh } from '@/parts/lights/work-yard';
 import type { ShapePlan } from '@/resolve/plan';
+import { ruinedStructures } from '@/resolve/ruins';
 import { place } from '../../motion/pose';
 import { capFor, MeshPool, rough } from '../view';
 import { Figure, restPose } from './figure';
@@ -207,7 +210,8 @@ export default defineSystem<State>({
     return st;
   },
   sync(st, next: { shape: ShapePlan }) {
-    st.places = yardsOf(next.shape);
+    const ruined = ruinedStructures(next.shape);
+    st.places = yardsOf(next.shape).filter((p) => !ruined.has(p.structure));
     crew(st);
   },
   update(st, dt) {
