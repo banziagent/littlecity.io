@@ -319,6 +319,7 @@ describe('grow a town: the survey (seeds 1 to 30, both generators)', () => {
   test('every role the generator places appears in some towns', () => {
     const count = new Map<string, number>();
     for (const s of survey()) for (const r of s.roles) count.set(r, (count.get(r) ?? 0) + 1);
+    console.log(`1.1 yards in grown towns: ${survey().filter((s) => s.roles.has('quarry') || s.roles.has('sawpit') || s.roles.has('barracks')).map((s) => `g${s.gen} s${s.seed} ${['quarry', 'sawpit', 'barracks'].filter((r) => s.roles.has(r)).join('+')}`).join(', ')}`);
     console.log(`role shares over ${survey().length} towns:\n${ROLES.map((r) => `${r.padEnd(18)} ${count.get(r) ?? 0}`).join('\n')}`);
     expect(ROLES.filter((r) => !count.has(r) && !(r in NOT_PLACED))).toEqual([]);
   });
