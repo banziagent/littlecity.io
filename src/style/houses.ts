@@ -379,7 +379,7 @@ function styledPersonality(st: HouseStyle, style: number, seed: number, color: n
     plankUpper,
     lean: rand(seed, 'persona', 'lean') * 2 - 1,
     // A chapel keeps its plain walls whatever the style.
-    rustic: role === 'chapel' ? null : st.walls,
+    rustic: role === 'chapel' ? null : role === 'barracks' ? 'timber' : st.walls,
     style,
     chimney: st.chimney,
   };
@@ -432,6 +432,13 @@ function rolledPersonality(seed: number, color: number, role?: Role, size = 1, r
   if (rustic) {
     if (size <= 6 && r('rustic-thatch') < DEPTH.rusticThatch) cover = 'thatch';
     rusticWalls = (['timber', 'timber', 'stone', 'planks'] as const)[Math.floor(r('rustic-walls') * 4)]!;
+  }
+  // Empire's barracks (Stage 5a, R-K04): a plain long hall, timber-framed over plaster, a shingled roof, a plank door.
+  if (role === 'barracks') {
+    rusticWalls = 'timber';
+    cover = 'shingles';
+    family = 'square';
+    door = 'plank';
   }
   const accent2 = [PALETTE.yellow, PALETTE.pink, PALETTE.red, PALETTE.white][hash(seed, 'accent2') % 4]!;
   return {

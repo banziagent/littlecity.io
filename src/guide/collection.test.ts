@@ -2,7 +2,7 @@
 // made, what a dressing holds that the one before did not, and the record read back defensively.
 
 import { describe, expect, test } from 'vitest';
-import { key } from '@/core/grid';
+import { edgeOf, key } from '@/core/grid';
 import type { Edit } from '@/core/world';
 import { createGame } from '@/app/game';
 import { flatTerrain } from '@/scenario';
@@ -65,6 +65,28 @@ describe('what an edit made', () => {
       expect(madeByEdit(before, game.shape).map((m) => m.entry.id)).toEqual([id]);
       expect(collectable(id)).toBe(true);
     }
+  });
+
+  test('1.1: a sawpit and a barracks are collected the moment the last piece of their yard is laid', () => {
+    const game = town();
+    // The sawpit: a cottage of four, three trees, the yard's first square; its second square makes it.
+    for (const [x, z] of [[10, 10], [11, 10], [10, 11], [11, 11]] as const) game.edit(block('house', x, 1, z));
+    for (const [x, z] of [[14, 8], [15, 10], [13, 12]] as const) game.edit(block('tree', x, 1, z));
+    game.edit({ type: 'placeFloor', cell: key(12, 1, 10), floor: 'path' });
+    let before = game.shape;
+    game.edit({ type: 'placeFloor', cell: key(13, 1, 10), floor: 'path' });
+    expect(madeByEdit(before, game.shape).map((m) => m.entry.id)).toEqual(['sawpit']);
+    expect(collectable('sawpit')).toBe(true);
+    // The barracks: a hall of four, its yard fenced on three sides; the last fence shuts it.
+    for (let x = 20; x <= 23; x++) game.edit(block('house', x, 1, 20));
+    const edges: Edit[] = [];
+    for (let x = 20; x <= 23; x++) edges.push({ type: 'placeEdge', edge: edgeOf(key(x, 1, 22), 2), kind: 'fence' });
+    for (const z of [21, 22]) edges.push({ type: 'placeEdge', edge: edgeOf(key(20, 1, z), 3), kind: 'fence' }, { type: 'placeEdge', edge: edgeOf(key(23, 1, z), 1), kind: 'fence' });
+    for (const e of edges.slice(0, -1)) game.edit(e);
+    before = game.shape;
+    game.edit(edges.at(-1)!);
+    expect(madeByEdit(before, game.shape).map((m) => m.entry.id)).toEqual(['barracks']);
+    expect(collectable('barracks')).toBe(true);
   });
 
   test('a plain house or a tree makes nothing collectable', () => {

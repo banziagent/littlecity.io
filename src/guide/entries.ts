@@ -311,6 +311,40 @@ const LISTED: readonly GuideEntry[] = [
     },
     view: FRONT,
   },
+  // Little City 1.1: Empire's working yards (src/rules/roles/work-yard.lib.ts), in Free build with no Flag needed.
+  {
+    id: 'sawpit',
+    group: 'houses',
+    name: 'Sawpit',
+    how: 'Lay two squares of Path beside a small house at the edge of the woods (three trees or more close by), joined to no other path: two sawyers saw logs over the pit there and stack the planks.',
+    proof: { role: 'sawpit' },
+    seed: 7303,
+    build(b) {
+      b.house(17, 17, { floors: 1, w: 2, d: 2, color: 2 });
+      b.path(19, 17, 20, 17);
+      b.put('tree', 22, 15).put('tree', 22, 18).put('tree', 20, 20).put('tree', 23, 17);
+    },
+    view: FRONT,
+    frame: [17, 15, 23, 20, 3],
+  },
+  {
+    id: 'quarry',
+    group: 'houses',
+    name: 'Quarry',
+    how: 'Lay two squares of Path beside a small house at the foot of a rock face two levels high, joined to no other path: quarrymen cut stone from the face and stack it by size.',
+    proof: { role: 'quarry' },
+    seed: 7304,
+    ground: (t) => {
+      t.flat(1);
+      t.rect(4, 4, 43, 15, 3);
+    },
+    build(b) {
+      b.house(17, 17, { floors: 1, w: 2, d: 1, color: 5 });
+      b.path(19, 16, 19, 17);
+    },
+    view: FRONT,
+    frame: [16, 14, 21, 18, 4],
+  },
   {
     id: 'schoolhouse',
     group: 'houses',
@@ -1324,6 +1358,25 @@ const LISTED: readonly GuideEntry[] = [
       b.put('tree', 17, 19).put('tree', 23, 19);
     },
     view: FRONT,
+  },
+
+  // Little City 1.1: Empire's barracks (src/rules/roles/barracks.lib.ts), in Free build with its soldiers at drill.
+  {
+    id: 'barracks',
+    group: 'town',
+    name: 'Barracks',
+    how: 'Build a house one square wide and three to eight long, and fence in the bare grass along one long side, two squares deep: soldiers drill there in rank and lunge at a straw man, in the colour of your nearest Flag.',
+    proof: { role: 'barracks' },
+    seed: 7306,
+    build(b) {
+      b.path(15, 17, 22, 17);
+      b.house(17, 18, { floors: 1, w: 4, d: 1, color: 0 });
+      for (let x = 17; x <= 20; x++) b.fenceEdge(x, 20, 'S');
+      for (const z of [19, 20]) b.fenceEdge(17, z, 'W').fenceEdge(20, z, 'E');
+      b.put('flag', 22, 19, { color: 6 });
+    },
+    view: FRONT,
+    frame: [16, 17, 22, 21, 3],
   },
 
   // ── playing fields (R-G03, D40, src/life/field) ───────────────────────

@@ -61,6 +61,8 @@ describe('the list', () => {
       'port',
       // Empire's pieces, Free build's too since 1.1 (src/vocab/empire-pieces.vocab.ts, empire-work.vocab.ts)
       'cannon', 'flagstaff', 'monument',
+      // Empire's working yards and barracks, Free build's too since 1.1 (empire-work.vocab.ts, empire-war.vocab.ts)
+      'quarry', 'sawpit', 'barracks',
     ] as const satisfies readonly Role[];
     type Unlisted = Exclude<Role, (typeof ALL)[number]>;
     const allListed: Unlisted extends never ? true : Unlisted = true;

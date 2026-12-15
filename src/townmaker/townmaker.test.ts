@@ -39,6 +39,8 @@ const ROLES = [
   'port',
   // Empire's pieces, Free build's too since 1.1 (src/vocab/empire-pieces.vocab.ts, empire-work.vocab.ts)
   'cannon', 'flagstaff', 'monument',
+  // Empire's working yards and barracks, Free build's too since 1.1 (empire-work.vocab.ts, empire-war.vocab.ts)
+  'quarry', 'sawpit', 'barracks',
 ] as const satisfies readonly Role[];
 type Unlisted = Exclude<Role, (typeof ROLES)[number]>;
 const allListed: Unlisted extends never ? true : Unlisted = true;
@@ -243,6 +245,7 @@ const NOT_PLACED: Record<string, string> = {
   cannon: 'An Empire piece (empireOnly; on Free build\'s tray by hand only since 1.1): Grow a town never places a Cannon',
   flagstaff: 'An Empire piece (empireOnly; on Free build\'s tray by hand only since 1.1): Grow a town never places a Flag',
   monument: 'An Empire piece (empireOnly; on Free build\'s tray by hand only since 1.1): Grow a town never places a Monument',
+  barracks: 'Built by hand (1.1): a hall one square wide and three or more long with a fenced yard of bare ground along it; Grow a town lays no such yard',
 };
 
 describe('grow a town: the survey (seeds 1 to 30, both generators)', () => {
@@ -342,7 +345,7 @@ describe('grow a town: the survey (seeds 1 to 30, both generators)', () => {
     }
     console.log(`guide entries never grown: ${missing.join(', ') || 'none'}`);
     // Entries that need the player's hand (digging a river, painting a croquet lawn) may stay missing.
-    const allowed = new Set(['cannon', 'flag', 'monument', 'dug-river', 'croquet-lawn', 'boules-court', 'running-track', 'kickabout-green', 'wedding', 'market-day', 'garrison', 'rider', 'cog', 'ships']);
+    const allowed = new Set(['cannon', 'flag', 'monument', 'barracks', 'dug-river', 'croquet-lawn', 'boules-court', 'running-track', 'kickabout-green', 'wedding', 'market-day', 'garrison', 'rider', 'cog', 'ships']);
     expect(missing.filter((m) => !allowed.has(m))).toEqual([]);
   });
 
