@@ -18,15 +18,20 @@ export default scenario({
     const h = b.terrain.height;
     const empty = (x: number, z: number): boolean => b.onTerrain(x, z) === h[columnIndex(x, z)];
     // A gun every few squares round the shore: open ground a square back from the water (the beaches stay
-    // free for a raid to land on), at least five squares apart.
+    // free for a raid to land on), at least five squares apart; round the bay the raid makes for (the town's
+    // east shore, her beach about (40, 13)) three apart and on the sand too, so she comes under fire well
+    // before she lands.
     const guns: [number, number][] = [];
+    const apart = (x: number, z: number): number => (Math.hypot(x - 40, z - 13) < 11 ? 3 : 5);
     for (let z = 1; z < 47; z++) {
       for (let x = 1; x < 47; x++) {
         // Never on a path or a square: a gun there would cut the town's streets.
         if (h[columnIndex(x, z)] === 0 || !empty(x, z) || b.world.floors.has(key(x, h[columnIndex(x, z)]!, z))) continue;
         const wet = (r: number): boolean => [[r, 0], [-r, 0], [0, r], [0, -r]].some(([dx, dz]) => h[columnIndex(x + dx!, z + dz!)] === 0);
-        if (wet(1) || !wet(2)) continue;
-        if (guns.some(([gx, gz]) => Math.hypot(gx - x, gz - z) < 5)) continue;
+        // Round the bay a gun may stand on the sand at the water's edge too, all but the raid's own beach.
+        const bay = Math.hypot(x - 40, z - 13);
+        if (bay < 11 ? bay < 3.5 || !wet(2) : wet(1) || !wet(2)) continue;
+        if (guns.some(([gx, gz]) => Math.hypot(gx - x, gz - z) < Math.min(apart(x, z), apart(gx, gz)))) continue;
         try {
           b.put('cannon', x, z);
           guns.push([x, z]);

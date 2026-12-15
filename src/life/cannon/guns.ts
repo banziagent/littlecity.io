@@ -7,8 +7,9 @@
 // square behind it, then standing ready), the gun swings round to the ship, and it fires every
 // CANNON.reload seconds: a flash, a plume of smoke that drifts and clears, the gun jumping back and
 // being run out again, a ball in a high arc, and a splash or a hit. A crewed gun's aim is seeded
-// (CANNON.hit of its shots hit); each hit is one hit on the longship (cannon-hit.ts). A gun the
-// town's people cannot walk to (on a tower, a keep) is served from inside: it fires all the same.
+// (CANNON.hit of its shots hit); each hit is one hit on the longship (cannon-hit.ts). A gun fires
+// from the moment it is laid on a ship, served from inside until its gunner is at it (1.1); a gun the
+// town's people cannot walk to (on a tower, a keep) is served from inside all along.
 //
 // The player can take a gun (the cannon job, src/empire/jobs/cannon.ts): its crew steps aside, it
 // turns and rises as the player aims, fires when told, and its ball flies as fired and hits where
@@ -271,7 +272,9 @@ export class CannonBattery implements Battery {
       const want = headingTo(g.gun, g.target.v.x, g.target.v.z);
       const onTarget = this.swing(g, want, dt);
       this.pose(g);
-      if (g.manned && onTarget && g.reload <= 0) this.shoot(g, false);
+      // 1.1: a gun laid on a ship fires from the first moment, served from inside until its gunner is at it
+      // (lights/main waited for the gunner, so the guns opened fire only as the raiders landed).
+      if (onTarget && g.reload <= 0) this.shoot(g, false);
     }
     this.stepBalls(dt);
     this.stepSpouts(dt);
@@ -358,10 +361,7 @@ export class CannonBattery implements Battery {
    */
   private muster(g: GunState, board: Board | null, dt: number): void {
     // A gunner standing to it serves it (whatever became of the step that brought them).
-    if (!g.manned && g.crew && this.atGun(g)) {
-      g.manned = true;
-      g.reload = Math.max(g.reload, 1);
-    }
+    if (!g.manned && g.crew && this.atGun(g)) g.manned = true;
     if (g.manned && (g.unseen || (g.crew && this.atGun(g)) || !g.crew)) {
       g.mustered = 0;
       g.calledOut = false;
@@ -467,7 +467,6 @@ export class CannonBattery implements Battery {
         steps: [
           board.stepAt(post.cell, { spot: post.spot, face: Math.PI - face, pose: 'look', linger: 0, brisk: true, tag: 'cannon:run', done: () => {
             g.manned = true;
-            g.reload = Math.max(g.reload, 1);
           } }),
           board.stepAt(post.cell, { spot: post.spot, face: Math.PI - face, pose: 'ready', linger: 1e4, tag: 'cannon:crew' }),
         ],
@@ -479,7 +478,6 @@ export class CannonBattery implements Battery {
     const step = board.stepIn(below, { linger: 1e4, brisk: true, pose: 'stand', tag: 'cannon:climb', done: () => {
       // Up the stairs inside: on top in a few seconds.
       g.climb = true;
-      g.reload = Math.max(g.reload, CLIMB_SECONDS + 1);
       g.up = new TopGunner(this.stage, who, g, CLIMB_SECONDS);
     } });
     if (!step) return false;

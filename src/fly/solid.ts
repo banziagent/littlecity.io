@@ -7,7 +7,7 @@
 //            gate), arches (an open arch only by its piers and the stone over
 //            the opening)
 //   view     trees (the trunk's level and the crown's above it), stalls,
-//            fountains
+//            fountains, cannons, flags, monuments
 //
 // and besides those: the roof over a building's top storey (a box over the
 // cell as high as the tallest roof that kind can have), fences and walls on
@@ -24,6 +24,8 @@ import type { Kind } from '@/core/kinds';
 import type { DressingPlan, ShapePlan } from '@/resolve/plan';
 
 const SOLID_KINDS: ReadonlySet<Kind> = new Set<Kind>(['house', 'tower', 'lighthouse', 'marble', 'pillar', 'windmill', 'dock', 'fence', 'wall', 'arch']);
+/** Kinds the eye keeps out of without them walling the way (a stall's counter, a fountain's basin; 1.1's Cannon, Flag and Monument). */
+const VIEW_KINDS: ReadonlySet<Kind> = new Set<Kind>(['fountain', 'stall', 'cannon', 'flag', 'monument']);
 /**
  * How high a roof may rise over the top of a building's highest storey, world units (the steepest
  * house roof is about 0.95 over a wide house; a spire 1.5; a windmill's cap and a lighthouse's lantern
@@ -56,7 +58,7 @@ export function createSolidMap(shape: ShapePlan, dressing: DressingPlan | null):
   /**
    * Per column and level (index column × SIZE_Y + level): SOLID; OPEN, solid as seen from the side
    * except that an arch here opens (its piers and crown are, below); VIEW, a tree (and the level over
-   * it), a stall or a fountain.
+   * it), a stall, a fountain, a cannon, a flag or a monument.
    */
   const SOLID = 1, OPEN = 2, VIEW = 4;
   const cells = new Uint8Array(N * SIZE_Y);
@@ -97,7 +99,7 @@ export function createSolidMap(shape: ShapePlan, dressing: DressingPlan | null):
     if (k === 'tree') {
       cells[at]! |= VIEW;
       if (y + 1 < SIZE_Y) cells[at + 1]! |= VIEW;
-    } else if (k === 'fountain' || k === 'stall') cells[at]! |= VIEW;
+    } else if (VIEW_KINDS.has(k)) cells[at]! |= VIEW;
     if (!SOLID_KINDS.has(k) || gateCells.has(c)) continue;
     cells[at]! |= SOLID;
     if (k === 'arch' && openArches.has(c)) cells[at]! |= OPEN;

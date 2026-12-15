@@ -15,12 +15,15 @@ const R = FLIGHT.radius;
 /** Ground level 1 (top at 0.8) from column 4 to 43; sea round it. */
 const GROUND = CELL_H;
 
-/** A house two storeys tall over columns 10–11 × 10–11, a tree at (20, 20), a fence on the north side of (30, 30). */
+/** A house two storeys tall over columns 10–11 × 10–11, a tree at (20, 20), a fence on the north side of (30, 30), 1.1's Cannon, Flag and Monument at (25–27, 15). */
 function town(): SolidMap {
   const t = townOf((b) => {
     b.house(10, 10, { floors: 2, w: 2, d: 2 });
     b.put('tree', 20, 20);
     b.fenceEdge(30, 30, 'N');
+    b.put('cannon', 25, 15);
+    b.put('flag', 27, 15);
+    b.put('monument', 29, 15);
   }, flatTerrain(7));
   return createSolidMap(t.shape, t.dressing);
 }
@@ -58,6 +61,12 @@ describe('what is in the way', () => {
     expect(map.hidden(20.5, GROUND + CELL_H + 0.3, 20.5)).toBe(true);
     expect(map.hidden(30.5, GROUND + 0.3, 30.02)).toBe(true);
     expect(map.hidden(30.5, GROUND + 0.3, 30.5)).toBe(false);
+  });
+  test('a Cannon, a Flag and a Monument are kept out of like a stall', () => {
+    for (const x of [25, 27, 29]) {
+      expect(map.hidden(x + 0.5, GROUND + 0.3, 15.5)).toBe(true);
+      expect(map.hidden(x + 0.5, GROUND + 0.3, 16.5)).toBe(false);
+    }
   });
 });
 

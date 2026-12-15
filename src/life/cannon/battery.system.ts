@@ -1,9 +1,9 @@
 // The town's cannons answer a raid in Free build (Little City 1.1). Owner: pieces.
 //
-// Runs the battery (./guns.ts, Empire's own, unchanged in what it does): when a raid's longship comes
-// within CANNON.range squares of a Cannon and nothing solid stands between them, a resident runs to the
-// gun (or goes in and up, for one on a tower or keep), it swings round to the ship and fires every
-// CANNON.reload seconds: a flash, a plume of smoke, the gun jumping back, a ball in a high arc, and a
+// Runs the battery (./guns.ts, Empire's own): when a raid's vessel comes within CANNON.range squares of
+// a Cannon and nothing solid stands between them, the gun swings round to her and fires every
+// CANNON.reload seconds from that moment, served from inside until a resident has run to it (or gone in
+// and up, for one on a tower or keep): a flash, a plume of smoke, the gun jumping back, a ball in a high arc, and a
 // splash or a hit. Each hit is one stage of the raid's own damage on that hull (./hit.ts): scorched and
 // slowed, burning, broken and sinking, her raiders swimming for it. No player aiming, no jobs, no gold.
 // At most CANNON.gunsPhone / gunsLaptop / gunsDesktop fire at once, and half the smoke at the life

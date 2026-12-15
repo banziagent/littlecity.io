@@ -162,7 +162,25 @@ export function createTray(start: Partial<TrayState> = {}): Tray {
     });
     row.scrollLeft = 0;
     renderStyle();
+    fitLabels();
   };
+
+  // A piece's name wider than its slot ("Monument", German "Leuchtturm") is set smaller until it fits,
+  // never cut or run into its neighbour's. Again when the row's size changes (the phone layout, fonts loading).
+  function fitLabels(): void {
+    for (const label of row.querySelectorAll<HTMLElement>('.lc-item .lc-btn-label')) {
+      label.style.removeProperty('font-size');
+      const room = (label.parentElement as HTMLElement).clientWidth - 4;
+      if (room <= 0) continue;
+      let size = parseFloat(getComputedStyle(label).fontSize);
+      while (label.offsetWidth > room && size > 7.5) {
+        size -= 0.25;
+        label.style.fontSize = `${size}px`;
+      }
+    }
+  }
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => fitLabels()).observe(row);
+  void document.fonts?.ready.then(() => fitLabels());
 
   const renderSwatch = (): void => {
     const colors = swatchColors(state.item);
