@@ -1,6 +1,5 @@
-// "What's new in Little City 1.1" (for the loyal players): a card shown once to a returning player (a saved
-// town, or an earlier visit written in storage) on their first visit after the update, never to a first-time
-// player (they get the welcome, ./welcome.ts). The welcome card's size and place: a title, a short list (a
+// "What's new in Little City 1.1" (for the loyal players): a card shown once to every player on their first
+// visit after the update; a first-time player sees it after their welcome (./welcome.ts) has gone. The welcome card's size and place: a title, a short list (a
 // small picture rendered from the game, a title, one line and "Try it" for each), and "Got it". The menu's
 // "What's new" opens it again. Owner: Interface.
 //
@@ -72,14 +71,15 @@ export function shownItems(items: readonly WhatsNewItem[], here: { forum: boolea
 }
 
 /**
- * On opening the game: show the card, remember it as seen without showing it (a first-time player: they
- * get the welcome, and never this card), or nothing (seen already; or storage cannot be read).
+ * On opening the game: show the card to every player who has not seen this version yet, first-time players
+ * too (Derek, 2026-12-15: "it should show to all players, not just returners"; a first-time player sees it
+ * once their welcome has gone), or nothing (seen already; or storage cannot be read). 'mark' (remember it
+ * without showing) is kept for callers but no longer returned.
  */
 export function whatsNewDue(storage: Pick<Storage, 'getItem'> | null, version = WHATS_NEW_VERSION): 'show' | 'mark' | 'none' {
   try {
     if (!storage) return 'none';
-    if (storage.getItem(WHATS_NEW_KEY) === version) return 'none';
-    return RETURNING_KEYS.some((k) => storage.getItem(k) !== null) ? 'show' : 'mark';
+    return storage.getItem(WHATS_NEW_KEY) === version ? 'none' : 'show';
   } catch {
     return 'none';
   }

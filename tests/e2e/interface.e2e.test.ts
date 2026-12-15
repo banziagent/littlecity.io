@@ -71,7 +71,7 @@ const debug = <T>(page: Page, field: string): Promise<T> => js(page, `window.__l
 async function pick(page: Page, item: string, tap = false): Promise<void> {
   const drawer = ['change', 'paint', 'erase'].includes(item)
     ? 'tools'
-    : ['path', 'plaza', 'field', 'fence', 'wall', 'stall'].includes(item)
+    : ['path', 'plaza', 'field', 'fence', 'wall', 'stall', 'cannon', 'flag', 'monument'].includes(item)
       ? 'ground'
       : ['tree', 'garden', 'fountain'].includes(item)
         ? 'nature'
@@ -277,7 +277,7 @@ describe('desktop: mouse and keys', () => {
     expect(await items()).toEqual(['auto', 'house', 'tower', 'lighthouse', 'arch', 'dock', 'marble', 'pillar', 'stairs', 'windmill']);
 
     await page.click('[data-drawer="ground"]');
-    expect(await items()).toEqual(['path', 'plaza', 'field', 'fence', 'wall', 'stall']);
+    expect(await items()).toEqual(['path', 'plaza', 'field', 'fence', 'wall', 'stall', 'cannon', 'flag', 'monument']);
     // Opening a drawer does not change the tool in hand.
     expect(await debug(page, 'item')).toBe('auto');
     await page.click('[data-drawer="nature"]');
@@ -471,7 +471,7 @@ describe('desktop: mouse and keys', () => {
   test('the menu: new island asks first; sound toggles; a refusal is shown, not thrown', async () => {
     const { page, errors } = await open(TOWN);
     await page.click('[data-ui="menu-button"]');
-    expect(await js(page, `[...document.querySelectorAll('[data-menu]')].map((b) => b.dataset.menu)`)).toEqual(['grow', 'towns', 'new', 'share', 'postcard', 'download', 'open', 'sound', 'rebuild', 'raiders', 'stats', 'language']);
+    expect(await js(page, `[...document.querySelectorAll('[data-menu]')].map((b) => b.dataset.menu)`)).toEqual(['grow', 'towns', 'new', 'share', 'postcard', 'download', 'open', 'sound', 'rebuild', 'raiders', 'stats', 'whats-new', 'language']);
 
     // Raiders are off until the player switches them on (since 2026-11-27).
     expect(await js(page, `document.querySelector('[data-menu="raiders"]').textContent`)).toContain('off');

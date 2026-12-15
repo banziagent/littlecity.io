@@ -1,4 +1,4 @@
-// "What's new in 1.1": who sees it (a returning player, once; never a first-time player), and the list's data.
+// "What's new in 1.1": who sees it (every player, once), and the list's data.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,8 +8,8 @@ import { RETURNING_KEYS, shownItems, WHATS_NEW, WHATS_NEW_KEY, whatsNewDue, type
 const store = (entries: Record<string, string>) => ({ getItem: (k: string) => entries[k] ?? null });
 
 describe('who sees it', () => {
-  test('a first-time player: never shown, remembered as seen (they get the welcome)', () => {
-    expect(whatsNewDue(store({}))).toBe('mark');
+  test('a first-time player: shown too (after their welcome)', () => {
+    expect(whatsNewDue(store({}))).toBe('show');
   });
 
   test('a returning player (any trace of an earlier visit) who has not seen it: shown', () => {

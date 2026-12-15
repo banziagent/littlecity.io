@@ -1839,8 +1839,8 @@ export function createInterface(host: InterfaceHost): Interface {
     whenDressed(() => void fly.enter());
   };
 
-  // ── "What's new in 1.1" (./whats-new.ts): once, to a returning player, when nothing else is in the way ──
-  /** The card is due this visit (a returning player who has not seen it, or ?whatsnew=1). */
+  // ── "What's new in 1.1" (./whats-new.ts): once, to every player, when nothing else is in the way ──
+  /** The card is due this visit (a player who has not seen it, or ?whatsnew=1). */
   let whatsNewDueNow = false;
   let whatsNewEl: HTMLElement | null = null;
   const closeWhatsNew = (): void => {
@@ -1879,7 +1879,7 @@ export function createInterface(host: InterfaceHost): Interface {
   const whatsNewFrame = (): void => {
     if (!whatsNewDueNow) return;
     if (document.querySelector('.lc-loading:not([data-state="done"])')) return;
-    if (growth.active || fly.active || (flyForum?.isOpen ?? false) || (towns?.isOpen ?? false) || guide.isOpen || tutorial.showing || (host.visiting?.() ?? false)) return;
+    if (welcome.waiting || growth.active || fly.active || (flyForum?.isOpen ?? false) || (towns?.isOpen ?? false) || guide.isOpen || tutorial.showing || (host.visiting?.() ?? false)) return;
     showWhatsNew('start');
   };
 
