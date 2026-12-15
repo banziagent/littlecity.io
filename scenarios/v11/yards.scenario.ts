@@ -23,7 +23,7 @@ export default scenario({
     // The sawpit: a cottage at the edge of the wood, its yard of two squares, the trees round it.
     b.house(25, 18, { floors: 1, w: 2, d: 2, color: 2 });
     b.path(27, 18, 28, 18);
-    for (const [x, z] of [[30, 16], [31, 18], [29, 20], [30, 21], [32, 20], [31, 16], [28, 21], [33, 18]] as const) b.put('tree', x, z);
+    for (const [x, z] of [[30, 16], [31, 16], [33, 16], [35, 16], [32, 17], [34, 17], [31, 18], [33, 18], [35, 18], [29, 20], [32, 19], [34, 19], [36, 20], [28, 21], [30, 21], [33, 21], [35, 21], [31, 22], [34, 23], [37, 17]] as const) b.put('tree', x, z);
     // The barracks: a hall one square wide and four long on the lane, its drill yard fenced behind it.
     b.path(10, 24, 30, 24);
     b.house(13, 25, { floors: 1, w: 4, d: 1, color: 0 });
@@ -35,7 +35,7 @@ export default scenario({
     b.house(25, 25, { floors: 1, w: 2, d: 2, color: 7 });
     for (const [x, z] of [[9, 26], [11, 28], [20, 29], [24, 28], [8, 19], [21, 18], [12, 20]] as const) b.put('tree', x, z);
   },
-  cameras: [{ name: 'yards', yaw: 30, pitch: 34, zoom: 2.4, target: [20, 1, 21] }],
+  cameras: [{ name: 'yards', yaw: 30, pitch: 34, zoom: 3.3, target: [21, 1, 21] }],
   expect(_plan, _dressing, check) {
     check.ok(check.applied('R-K01.quarry') === 1, 'a quarry');
     check.ok(check.applied('R-K02.sawpit') === 1, 'a sawpit');
