@@ -1319,6 +1319,25 @@
   visibility: hidden;
 }
 /* Where the right-hand buttons sit while building, the same round buttons. */
+.lc-fly-corner .lc-round {
+  position: relative;
+}
+/* The key that does the same, a small badge at the button's lower right (the key hints' look, .lc-key kbd). */
+.lc-fly-kbd {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 12px;
+  padding: 0 3px;
+  color: var(--lc-ink);
+  border: 1.2px solid var(--lc-ink);
+  border-radius: 5px 4px 5px 4px;
+  background: var(--lc-card);
+  pointer-events: none;
+}
 .lc-fly-corner[hidden] {
   display: none;
 }

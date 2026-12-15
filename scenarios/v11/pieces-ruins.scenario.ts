@@ -6,7 +6,7 @@ import { scenario } from '@/scenario';
 import type { PlacedKind } from '@/core/kinds';
 import { ruinBox, STATES } from '../mischief/states';
 
-const ROWS: readonly PlacedKind[] = ['cannon', 'flag', 'monument'];
+const ROWS: readonly PlacedKind[] = ['cannon', 'flag'];
 
 export default scenario({
   name: 'v11-pieces-ruins',

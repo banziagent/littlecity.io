@@ -738,22 +738,6 @@ const LISTED: readonly GuideEntry[] = [
     },
     view: FRONT,
   },
-  // Little City 1.1: Empire's Monument, on Free build's Ground drawer (recipe and picture as Empire's).
-  {
-    id: 'monument',
-    group: 'stone',
-    name: 'Monument',
-    how: 'Put a Monument on a square or a green where the town can see it: a marble column on its steps, and on top a figure holding up a lamp that burns all night.',
-    proof: { role: 'monument' },
-    seed: 7305,
-    ground: seaSouth,
-    build(b) {
-      b.plaza(18, 16, 22, 19).put('monument', 20, 17);
-      b.house(16, 14, { floors: 2, color: 1 }).house(23, 14, { floors: 2, color: 6 });
-      b.put('tree', 17, 19).put('tree', 23, 19);
-    },
-    view: FRONT,
-  },
   {
     id: 'podium',
     group: 'stone',
@@ -1943,6 +1927,7 @@ export const ENTRIES: readonly GuideEntry[] = GROUPS.flatMap((g) => LISTED.filte
  */
 export const NOT_SPECIAL: Readonly<Partial<Record<Role, string>>> = {
   'cottage': 'the default house: what any house is when nothing special applies',
+  'monument': 'Empire only: not on Free build\'s tray (Derek, 2026-12-15)',
   'watchtower': 'the default tower',
   'windmill': 'a tray piece of its own (Mill): no surprise',
   'terrace': 'the default marble: plain paved marble',

@@ -12,7 +12,7 @@ export default scenario({
   name: 'v11-pieces-raid',
   // Opens on the town's own bay, where a raid lands (the heart of the town is about (31, 11)).
   cameras: [{ name: 'bay', yaw: 45, pitch: 34, zoom: 2.6, target: [34, 1, 12] }, ...(harbour.cameras ?? [])],
-  about: 'The grown harbour town with Cannons along its shore and a Flag and a Monument on its squares, for a raid (?raid=now).',
+  about: 'The grown harbour town with Cannons along its shore and a Flag on its square, for a raid (?raid=now).',
   build(b) {
     harbour.build(b);
     const h = b.terrain.height;
@@ -49,7 +49,7 @@ export default scenario({
       .map(([c]) => c)
       .sort((a, c) => Math.hypot(keyX(a) - mx, keyZ(a) - mz) - Math.hypot(keyX(c) - mx, keyZ(c) - mz));
     const placed: number[] = [];
-    for (const kind of ['flag', 'monument'] as const) {
+    for (const kind of ['flag'] as const) {
       const at = squares.find((c) => placed.every((p) => Math.hypot(keyX(p) - keyX(c), keyZ(p) - keyZ(c)) >= 4) && !b.world.blocks.has(key(keyX(c), keyY(c), keyZ(c))));
       if (at === undefined) continue;
       b.put(kind, keyX(at), keyZ(at), kind === 'flag' ? { color: 6 } : {});
@@ -59,6 +59,5 @@ export default scenario({
   expect(_plan, _dressing, check) {
     check.ok(check.applied('R-C01.cannon') > 6, 'guns along the shore');
     check.ok(check.applied('R-C02.flag') === 1, 'a Flag');
-    check.ok(check.applied('R-K03.monument') === 1, 'a Monument');
   },
 });

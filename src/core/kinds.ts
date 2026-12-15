@@ -24,7 +24,7 @@ export type Kind =
   | 'wall'
   | 'cannon'
   | 'flag' // Empire's own (empireOnly); Free build's too since 1.1 (freeBuild)
-  | 'monument'; // Empire's own (Stage 4, pieces owner); Free build's too since 1.1 (freeBuild)
+  | 'monument'; // Empire's own (Stage 4, pieces owner); not on Free build's tray (Derek, 2026-12-15), though its codes carry it
 /** What is stored in the save: a kind, or 'auto' ("decide for me"). */
 export type PlacedKind = Kind | 'auto';
 export type FloorKind = 'path' | 'plaza' | 'garden' | 'field';
@@ -106,7 +106,7 @@ export const KINDS: Record<Kind, KindInfo> = {
   cannon: { ...base, needsWalkableTop: true, keepsFloor: true, empireOnly: true, freeBuild: true },
   flag: { ...base, needsWalkableTop: true, keepsFloor: true, empireOnly: true, freeBuild: true },
   // Stage 4 (pieces owner): the Monument, a marble column on a stepped plinth, alone on a walkable top like the Flag.
-  monument: { ...base, needsWalkableTop: true, keepsFloor: true, empireOnly: true, freeBuild: true },
+  monument: { ...base, needsWalkableTop: true, keepsFloor: true, empireOnly: true, freeBuild: false }, // Derek, 2026-12-15: not in Free build
 };
 
 /** The same facts for an unresolved Auto block: solid, a building block, varied colour. */

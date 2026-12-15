@@ -31,16 +31,18 @@ describe('the kind table', () => {
     expect(isEmpireKind('auto')).toBe(false);
   });
 
-  test('1.1: Free build has the three too, after the fourteen, on its tray', () => {
-    expect(FREE_KINDS).toEqual(EVERY_KIND);
-    for (const k of EMPIRE_KINDS) expect(KINDS[k].freeBuild, k).toBe(true);
-    expect(allPieceIds()).toEqual(expect.arrayContaining(['cannon', 'flag', 'monument']));
+  test('1.1: Free build has the Cannon and the Flag too, after the fourteen, on its tray; not the Monument', () => {
+    expect(FREE_KINDS).toEqual([...ALL_KINDS, 'cannon', 'flag']);
+    expect(KINDS.cannon.freeBuild && KINDS.flag.freeBuild).toBe(true);
+    expect(KINDS.monument.freeBuild).toBe(false);
+    expect(allPieceIds()).toEqual(expect.arrayContaining(['cannon', 'flag']));
+    expect(allPieceIds()).not.toContain('monument');
   });
 
   test('both stand on a walkable top like a stall: not solid, no building, merge with nothing, not for Auto', () => {
     for (const k of EMPIRE_KINDS) {
       const info = KINDS[k];
-      expect(info).toMatchObject({ solid: false, building: false, autoTarget: false, merge: 'none', needsWalkableTop: true, waterOnly: false, keepsFloor: true, empireOnly: true, freeBuild: true });
+      expect(info).toMatchObject({ solid: false, building: false, autoTarget: false, merge: 'none', needsWalkableTop: true, waterOnly: false, keepsFloor: true, empireOnly: true });
     }
   });
 });

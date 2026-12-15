@@ -50,7 +50,7 @@ export const WHATS_NEW: readonly WhatsNewItem[] = [
   {
     id: 'new-pieces',
     ready: true,
-    title: () => t('New buildings: the Monument, the Flag, the Cannon'),
+    title: () => t('New buildings: the Flag and the Cannon'),
     line: () => t("On the Ground tab. Cannons fire on raiders' boats."),
     picture: 'new-pieces',
     try: { kind: 'almanac', entry: 'cannon' },

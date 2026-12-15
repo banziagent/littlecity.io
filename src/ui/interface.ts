@@ -825,15 +825,23 @@ export function createInterface(host: InterfaceHost): Interface {
         track: (event) => track(event),
       })
     : null;
+  // With a keyboard, each carries its key in a small badge (Derek, 2026-12-15: "a little P next to the camera").
+  const withKey = (button: HTMLElement, k: string): HTMLElement => {
+    if (!isCoarsePointer()) button.append(el('kbd', { class: 'lc-fly-kbd', text: k, attrs: { 'aria-hidden': 'true' } }));
+    return button;
+  };
   const flyCorner = flyPost
     ? el('div', { class: 'lc-card lc-corner lc-corner-right lc-fly-corner', attrs: { hidden: '', 'data-ui': 'fly-corner' } }, [
-        iconButton('village', t('Global Village'), { class: 'lc-round', attrs: { 'data-ui': 'fly-village' }, on: { click: () => flyPost.press('village') } }),
-        iconButton('camera', t('Post this view'), {
-          class: 'lc-round',
-          ...(isCoarsePointer() ? {} : { title: t('Post this view (P)') }),
-          attrs: { 'data-ui': 'fly-post' },
-          on: { click: () => flyPost.press('camera') },
-        }),
+        withKey(iconButton('village', t('Global Village'), { class: 'lc-round', attrs: { 'data-ui': 'fly-village' }, on: { click: () => flyPost.press('village') } }), 'G'),
+        withKey(
+          iconButton('camera', t('Post this view'), {
+            class: 'lc-round',
+            ...(isCoarsePointer() ? {} : { title: t('Post this view (P)') }),
+            attrs: { 'data-ui': 'fly-post' },
+            on: { click: () => flyPost.press('camera') },
+          }),
+          'P',
+        ),
       ])
     : null;
   const showFlyCorner = (): void => {
