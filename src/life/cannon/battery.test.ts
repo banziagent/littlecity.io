@@ -20,7 +20,7 @@ describe('the cannons in a raid', () => {
     expect(raids.summon({ at: null, kind: 'landing' })).toBeNull();
     const raid = raids.current!;
     let turned = 0, s = 0;
-    for (; s < 150 && battery.tally.hits < 3; s++) {
+    for (; s < 150 && (raid.ship?.hurt ?? 0) < 3; s++) {
       t.run(1);
       for (const g of battery.guns.values()) if (Math.abs(g.heading - g.gun.rest) > 0.05) turned++;
     }

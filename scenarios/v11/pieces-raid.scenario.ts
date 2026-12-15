@@ -15,15 +15,19 @@ export default scenario({
     harbour.build(b);
     const h = b.terrain.height;
     const empty = (x: number, z: number): boolean => b.onTerrain(x, z) === h[columnIndex(x, z)];
-    // A gun every few squares of shore, on open ground by the water.
-    let guns = 0;
-    for (let z = 2; z < 46; z += 4) {
-      for (let x = 2; x < 46; x += 4) {
-        if (h[columnIndex(x, z)] === 0 || !empty(x, z)) continue;
-        if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => h[columnIndex(x + dx!, z + dz!)] === 0)) continue;
+    // A gun every few squares round the shore: open ground a square back from the water (the beaches stay
+    // free for a raid to land on), at least five squares apart.
+    const guns: [number, number][] = [];
+    for (let z = 1; z < 47; z++) {
+      for (let x = 1; x < 47; x++) {
+        // Never on a path or a square: a gun there would cut the town's streets.
+        if (h[columnIndex(x, z)] === 0 || !empty(x, z) || b.world.floors.has(key(x, h[columnIndex(x, z)]!, z))) continue;
+        const wet = (r: number): boolean => [[r, 0], [-r, 0], [0, r], [0, -r]].some(([dx, dz]) => h[columnIndex(x + dx!, z + dz!)] === 0);
+        if (wet(1) || !wet(2)) continue;
+        if (guns.some(([gx, gz]) => Math.hypot(gx - x, gz - z) < 5)) continue;
         try {
           b.put('cannon', x, z);
-          guns++;
+          guns.push([x, z]);
         } catch {
           // Not a walkable top: no gun.
         }
@@ -44,7 +48,6 @@ export default scenario({
       b.put(kind, keyX(at), keyZ(at), kind === 'flag' ? { color: 6 } : {});
       placed.push(at);
     }
-    void guns;
   },
   expect(_plan, _dressing, check) {
     check.ok(check.applied('R-C01.cannon') > 6, 'guns along the shore');

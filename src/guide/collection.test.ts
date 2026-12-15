@@ -57,6 +57,16 @@ describe('what an edit made', () => {
     expect(madeByEdit(before, game.shape).map((m) => m.entry.id)).not.toContain('chapel');
   });
 
+  test('1.1: a Cannon, a Flag or a Monument placed by hand is collected the moment it stands', () => {
+    const game = town();
+    for (const [kind, id, x] of [['cannon', 'cannon', 10], ['flag', 'flag', 14], ['monument', 'monument', 18]] as const) {
+      const before = game.shape;
+      game.edit({ type: 'placeBlock', cell: key(x, 1, 10), kind, color: 2, from: null });
+      expect(madeByEdit(before, game.shape).map((m) => m.entry.id)).toEqual([id]);
+      expect(collectable(id)).toBe(true);
+    }
+  });
+
   test('a plain house or a tree makes nothing collectable', () => {
     const game = town();
     const before = game.shape;

@@ -11,7 +11,7 @@ import { findScenario } from '@/scenario/discover';
 const MIN_SHARED = 5e-4;
 
 describe('no faces lie on each other in ruins', () => {
-  for (const name of ['mischief-ruins-houses', 'mischief-ruins-kinds']) {
+  for (const name of ['mischief-ruins-houses', 'mischief-ruins-kinds', 'v11-pieces-ruins']) {
     test(name, { timeout: 300_000 }, () => {
       const scn = findScenario(name)!;
       const built = buildScenario(scn);

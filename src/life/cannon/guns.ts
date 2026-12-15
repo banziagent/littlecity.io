@@ -337,9 +337,13 @@ export class CannonBattery implements Battery {
   private targets(): { raid: Raid; v: Vessel }[] {
     const out: { raid: Raid; v: Vessel }[] = [];
     for (const raid of raidsOf(this.stage).list) {
-      const v = raid.ship;
-      if (raid.ended || raid.beat === 'done' || !v || v.hurt >= 3 || v.sink > 0.2 || v.edgeCut) continue;
-      out.push({ raid, v });
+      if (raid.ended || raid.beat === 'done') continue;
+      // 1.1, Free build: every vessel of the raid, the longship and the rowing boats (a boats raid has no
+      // longship). Lights/main fired on the longship only.
+      for (const v of raid.vessels) {
+        if (v.hurt >= 3 || v.sink > 0.2 || v.edgeCut) continue;
+        out.push({ raid, v });
+      }
     }
     return out;
   }

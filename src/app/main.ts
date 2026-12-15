@@ -34,6 +34,7 @@ import type { LifeRuntime } from '@/life/api';
 import { createLife } from '@/life/runtime';
 import { mischiefGap, mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
+import { cannonsOf } from '@/life/cannon/guns';
 import { applyCalendar } from '@/life/season';
 import { createSignals, type TownSignals } from '@/life/signals';
 import { createTownView, type CameraPose } from '@/render/index';
@@ -736,6 +737,8 @@ window.__lc = {
   mischief,
   /** The raid (src/life/raid): `raids.summon({ at, kind })`, `raids.current`. */
   raids: raidsOf(view.stage),
+  /** The town's cannons in a raid (src/life/cannon/guns.ts), or null with no Cannon: `.guns`, `.tally`. */
+  cannons: () => cannonsOf(view.stage),
   music,
   /** How sharp the page is drawn: the level in use and the levels (src/render/quality.ts). */
   quality: () => view.quality?.() ?? null,
