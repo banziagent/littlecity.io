@@ -590,7 +590,7 @@ void main(){
   if (vParams.z > 3.5) {            // what the Erase tool would take: a red wash in loose strokes
     fill = vec4(mix(uRed, vec3(1.0), 0.2), 0.3 + 0.3 * hatch);
   } else if (vParams.z > 2.5) {     // grounding: the footprint's corner brackets and the plumb line, in pencil
-    fill = vec4(uInk, 0.45);
+    fill = vec4(uInk, 0.3);
   } else if (vParams.z > 1.5) {     // an illegal target
     fill = vec4(uRed, 0.88);
   } else if (vParams.z > 0.5) {     // an Auto neighbour that would change: a travelling glint
