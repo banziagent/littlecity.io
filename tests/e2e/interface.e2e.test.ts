@@ -319,7 +319,7 @@ describe('desktop: mouse and keys', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the ghost follows the mouse, is worked out once per target, and is gone for tools and when the mouse leaves', async () => {
+  test('the ghost follows the mouse, is worked out once per target, and is gone for Change and Paint and when the mouse leaves; Erase shows what it would take', async () => {
     const { page, errors } = await open(TOWN);
     await page.evaluate(`{
       const view = window.__lc.view, real = view.setGhost.bind(view);
@@ -330,9 +330,11 @@ describe('desktop: mouse and keys', () => {
     const [x, y] = await ground(page, 24, 27);
     await page.mouse.move(x, y);
     await page.waitForFunction('window.__lc.ui.debug().ghost !== null');
-    const ghost = await debug<{ show: number[]; refuse: number | null }>(page, 'ghost');
+    const ghost = await debug<{ show: number[]; refuse: number | null; ground: number }>(page, 'ghost');
     expect(ghost.show).toHaveLength(1);
     expect(ghost.refuse).toBeNull();
+    // A footprint on the grass under it.
+    expect(ghost.ground).toBe(1);
     // The world itself is untouched by the preview.
     expect(await count(page)).toBe(5);
 
@@ -346,10 +348,16 @@ describe('desktop: mouse and keys', () => {
     await page.mouse.move(...(await ground(page, 26, 28)));
     await page.waitForFunction(`window.__ghosts === ${calls + 1}`);
 
-    // Tools act on what is there: no ghost.
-    await pick(page, 'erase');
+    // Change and Paint act on what is there: no ghost.
+    await pick(page, 'paint');
     await page.mouse.move(x, y);
     expect(await debug(page, 'ghost')).toBeNull();
+    // Erase shows what it would take, and nothing over bare grass.
+    await pick(page, 'erase');
+    await page.mouse.move(x + 2, y);
+    expect(await debug(page, 'ghost')).toBeNull();
+    await page.mouse.move(...(await blockTop(page, 24, 1, 22)));
+    await page.waitForFunction(`window.__lc.ui.debug().ghost?.erase === ${key(24, 1, 22)}`);
     await pick(page, 'fence');
     await page.mouse.move(x + 1, y);
     await page.waitForFunction('window.__lc.ui.debug().ghost !== null');

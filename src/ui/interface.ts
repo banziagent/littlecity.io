@@ -40,7 +40,7 @@ import { findIsland } from '@/terrain/kinds';
 import { hash } from '@/core/rand';
 import { copyText, download, downloadTown, makePostcard, readTownFile, shareLink } from './files';
 import type { GestureSink } from './gestures';
-import { createGhostPace, ghostFor, ghostForLand, ghostForRun } from './ghost';
+import { createGhostPace, ghostFor, ghostForErase, ghostForLand, ghostForRun } from './ghost';
 import { createGuide, type Guide } from './guide';
 import { areaCorner, clampLength, createScrollSteps, growthOf, maxLengthOf, planRun, type Run } from './length';
 import { createMarkers } from './markers';
@@ -173,6 +173,10 @@ export interface GhostSummary {
   show: number[];
   shimmer: CellKey[];
   refuse: CellKey | null;
+  /** The cell the Erase tool would take something from. */
+  erase: CellKey | null;
+  /** How many footprints ground the piece. */
+  ground: number;
 }
 
 // The time, season and weather sliders (design section 7; src/ui/slider.ts). Each button shows what
@@ -1048,9 +1052,16 @@ export function createInterface(host: InterfaceHost): Interface {
     if (growth.active) return setGhost(null, '');
     const ghostOf = (): void => {
       if (tray.state.idle) return setGhost(null, '');
-      if (!hoverAt || isToolId(tray.state.item)) return setGhost(null, '');
+      if (!hoverAt || (isToolId(tray.state.item) && tray.state.item !== 'erase')) return setGhost(null, '');
       const seen = look(hoverAt.x, hoverAt.y);
       if (!seen) return setGhost(null, '');
+      if (tray.state.item === 'erase') {
+        // The Erase tool: what a click would take, washed in red.
+        const plan = planErase(seen.pick, seen.ctx);
+        const key = `${worldVersion}|erase|${JSON.stringify(plan.tries[0] ?? null)}`;
+        if (key === ghostKey) return;
+        return ghostNow(() => ghostForErase(plan, game), key);
+      }
       if (isLandTool(tray.state.item)) {
         // Raise, Dig, Level: the ground as it would be, and what it carries.
         const plan = planUse(tool(), seen.pick, seen.ctx);
@@ -1955,7 +1966,7 @@ export function createInterface(host: InterfaceHost): Interface {
       time: host.time.holding,
       season: host.seasons?.seasonHolding ?? null,
       weather: host.seasons?.weatherHolding ?? null,
-      ghost: ghost ? { show: [...ghost.show], shimmer: [...(ghost.shimmer ?? [])], refuse: ghost.refuse ?? null } : null,
+      ghost: ghost ? { show: [...ghost.show], shimmer: [...(ghost.shimmer ?? [])], refuse: ghost.refuse ?? null, erase: ghost.erase?.cell ?? null, ground: ghost.ground?.length ?? 0 } : null,
       markers: markers.cells(),
       sound,
       length: heldLength(),

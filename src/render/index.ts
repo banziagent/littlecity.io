@@ -1418,6 +1418,40 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         }
         add(b.build(), ghostSlot(2));
       }
+      if (ghost.erase) {
+        // What the Erase tool would take, washed in red: a block, a floor piece or an edge piece.
+        const b = new MeshBuilder({ ink: 'ghost' });
+        const e = ghost.erase, x = keyX(e.cell), y = keyY(e.cell) * CELL_H, z = keyZ(e.cell), g = 0.03;
+        if (e.part === 'block') cellBox(b, e.cell, g);
+        else if (e.part === 'floor') b.box([x - g, y - g, z - g], [x + 1 + g, y + 0.14, z + 1 + g]);
+        else if (e.part === 'edge' && e.side === 'E') b.box([x + 1 - 0.14, y - g, z - g], [x + 1 + 0.14, y + CELL_H + g, z + 1 + g]);
+        else b.box([x - g, y - g, z + 1 - 0.14], [x + 1 + g, y + CELL_H + g, z + 1 + 0.14]);
+        add(b.build(), ghostSlot(4));
+      }
+      if (ghost.ground && ghost.ground.length > 0) {
+        // Grounding: pencil brackets on the corners of the footprint, on the surface under the piece, and a
+        // dashed plumb line from the piece down to it when it is up in the air (more than half a storey).
+        const b = new MeshBuilder({ ink: 'ghost' });
+        const LIFT = 0.04, DASH = 0.16, GAP = 0.12, POST = 0.025, ARM = 0.3, STROKE = 0.022;
+        const bar = (ax: number, az: number, bx: number, bz: number, y: number): void =>
+          void b.box([Math.min(ax, bx) - STROKE, y + 0.004, Math.min(az, bz) - STROKE], [Math.max(ax, bx) + STROKE, y + LIFT, Math.max(az, bz) + STROKE]);
+        for (const m of ghost.ground) {
+          // Each corner: an arm along each of its two sides, a third of the side at most (an edge piece's strip is narrow).
+          const ax = Math.min(ARM, (m.x1 - m.x0) / 3), az = Math.min(ARM, (m.z1 - m.z0) / 3);
+          for (const [x, sx] of [[m.x0, 1], [m.x1, -1]] as const) {
+            for (const [z, sz] of [[m.z0, 1], [m.z1, -1]] as const) {
+              bar(x, z, x + ax * sx, z, m.floor);
+              bar(x, z, x, z + az * sz, m.floor);
+            }
+          }
+          if (m.base - m.floor < CELL_H * 0.5) continue;
+          const cx = (m.x0 + m.x1) / 2, cz = (m.z0 + m.z1) / 2;
+          for (let y0 = m.floor + LIFT + GAP; y0 < m.base - 0.02; y0 += DASH + GAP) {
+            b.box([cx - POST, y0, cz - POST], [cx + POST, Math.min(y0 + DASH, m.base - 0.02), cz + POST]);
+          }
+        }
+        add(b.build(), ghostSlot(3));
+      }
     },
 
     getCamera: () => ({ ...goal, target: [...goal.target] as [number, number, number] }),
