@@ -466,7 +466,9 @@ describe('fly mode is smooth', () => {
   test.runIf(FULL)('frame pacing in a 20 s flight through a grown town at a pixel ratio of 2 (recorded, not a gate)', async () => {
     const { page, errors } = await app.open('/?seed=3&gen=1', { width: 1500, height: 950, scale: 2 });
     await page.waitForFunction('window.__lc?.ui?.fly !== undefined');
-    await page.click('[data-ui="grow-here-grow"]');
+    await page.click('[data-ui="menu-button"]');
+    await page.click('[data-menu="grow"]');
+    await page.click('[data-menu="grow-here"]');
     await page.click('[data-menu="town-any"]');
     await page.waitForFunction('window.__lc.ui.growth.active');
     await page.keyboard.press('x');

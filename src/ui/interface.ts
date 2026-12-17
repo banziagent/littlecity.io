@@ -13,7 +13,6 @@
 
 import { MUSIC_VOLUME_DEFAULT, MUSIC_VOLUME_EVENT, MUSIC_VOLUME_KEY, SOUND_KEY, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_EVENT, SOUND_VOLUME_KEY, readVolume, soundOn, writeVolume } from '@/life/sound/volume';
 import { maybeWelcome } from './welcome';
-import { createGrowHere } from './grow-here';
 import { CELL_H, columnIndex, edgeOf, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, type CellKey } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import type { Edit, Terrain, World } from '@/core/world';
@@ -537,9 +536,9 @@ export function createInterface(host: InterfaceHost): Interface {
     guide: () => guide.toggle(),
     showGuide: isPhone,
     ...(whatsNewItems.length > 0 ? { whatsNew: () => showWhatsNew('menu') } : {}),
-    // The red dots (./dots.ts): New island (where a town is grown) until first chosen, and the Almanac's row on a phone.
-    dot: (row) => (row === 'new' ? dots.showing('grow') : row === 'guide' ? dots.showing('almanac') : false),
-    tried: (row) => void (row === 'new' && dots.used('grow')),
+    // The red dots (./dots.ts): Grow a town until first chosen, and the Almanac's row on a phone.
+    dot: (row) => (row === 'grow' ? dots.showing('grow') : row === 'guide' ? dots.showing('almanac') : false),
+    tried: (row) => void (row === 'grow' && dots.used('grow')),
     ...(host.stats ? { stats: () => host.stats!.on, setStats: (on: boolean) => host.stats!.set(on) } : {}),
     rebuild: () => mischiefOf(view.stage).rebuild,
     setRebuild(on) {
@@ -1694,33 +1693,9 @@ export function createInterface(host: InterfaceHost): Interface {
           // The whole growth is one undo step: leave it where it is, and take it back.
           growth.stop();
           game.undo();
-          // They have just said no to a town here: no note offering one.
-          growHere.close();
         },
       })
     : { waiting: false, townChanged() {}, grown() {}, dispose() {} };
-
-  // "Empty island. Grow a town here?" (./grow-here.ts): while the island is empty, a note beside the menu
-  // button opens the town kinds for it. Not in a scenario, nor over anything else that is up.
-  const growHere = createGrowHere({
-    empty: () => onlyStartingTrees(game.world, game.terrain),
-    seed: () => game.world.seed,
-    busy: () =>
-      scenarioPage ||
-      (host.visiting?.() ?? false) ||
-      growth.active ||
-      welcome.waiting ||
-      root.querySelector('.lc-welcome:not(.lc-grow-here)') !== null ||
-      whatsNewEl !== null ||
-      menu.isOpen ||
-      tutorial.showing ||
-      fly.active ||
-      root.classList.contains('lc-flying') ||
-      guide.isOpen ||
-      (towns?.isOpen ?? false),
-    grow: () => menu.openGrowHere(),
-  });
-  root.append(growHere.el);
 
   // ── the tutorial hand (./tutorial.ts) ──────────────────────────────────
   /** Where a piece just placed in a cell stands, its top (a block) or its face (a floor). */
@@ -1962,7 +1937,6 @@ export function createInterface(host: InterfaceHost): Interface {
       showFlyCorner();
       whatsNewFrame();
       unlockNotes.frame();
-      growHere.frame();
     },
     sync() {
       worldVersion++;
@@ -1973,7 +1947,6 @@ export function createInterface(host: InterfaceHost): Interface {
       collector.changed(game.shape);
       guide.townChanged();
       welcome.townChanged();
-      growHere.townChanged();
       if (hoverAt) ghostPace.want();
     },
     debug: () => ({

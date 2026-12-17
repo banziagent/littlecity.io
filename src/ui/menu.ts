@@ -1,12 +1,9 @@
 // The ☰ menu (design section 7). Kept short (ben, 2026-12-17: "the hamburger menu has too many options"):
-// the main list holds New island, My towns, Share and save, Settings and What's new, and everything
+// the main list holds Grow a town, New island, My towns, Share and save, Settings and What's new, and everything
 // else is one tap deeper, on a second screen in the same pop-up, as the kind screens always were.
 //
-// - New island: one screen, two halves. "Grow a town on it" (Surprise me and the eight kinds; an island
-//   is found to suit the kind, design 15a) comes first, since a new island is mostly wanted with a town
-//   on it; "Empty island" (Surprise me and the five kinds of island) below. It says what becomes of the
-//   town there is now. Growing a town on the island there is, while it is still empty, is offered by a
-//   note on the town (./grow-here.ts), which opens the town kinds here (openGrowHere).
+// - Grow a town and New island work as before (design 15a and section 7): Grow a town asks where (this
+//   island or a new one), then what kind of town; New island asks what kind of island.
 // - Share and save: share link, postcard, town file out and in.
 // - Settings: graphics (Auto, or one of the renderer's own levels held: src/render/quality.ts), sound
 //   and how loud, the town's switches (Rebuild, Raiders, Town stats) and the language.
@@ -104,8 +101,6 @@ export interface Menu {
   readonly file: HTMLInputElement;
   readonly isOpen: boolean;
   open(): void;
-  /** Opens the menu straight on "What kind of town?" for the island there is (the grow-here note's Grow). */
-  openGrowHere(): void;
   close(): void;
 }
 
@@ -232,7 +227,8 @@ export function createMenu(actions: MenuActions): Menu {
   const showItems = (): void => {
     panel.replaceChildren(
       ...(actions.guide && actions.showGuide?.() ? [item('guide', 'guide', t('Almanac'), actions.guide)] : []),
-      item('new', 'island', t('New island'), showNewIsland, true),
+      item('grow', 'grow', t('Grow a town'), showGrow, true),
+      item('new', 'island', t('New island'), showIslandKinds, true),
       ...(actions.myTowns ? [item('towns', 'towns', t('My towns'), actions.myTowns)] : []),
       el('div', { class: 'lc-menu-rule' }),
       item('share-save', 'share', t('Share and save'), showShare, true),
@@ -388,12 +384,26 @@ export function createMenu(actions: MenuActions): Menu {
     );
   };
 
+  /** Grow a town, second screen: where. On this island (over whatever is here) or on a new one. */
+  const showGrow = (): void => {
+    // The planner's word on the kinds that may fall back takes a moment: ask now, while the player reads.
+    actions.townKindsHere(() => {});
+    panel.replaceChildren(
+      el('div', { class: 'lc-confirm lc-choice', attrs: { 'data-ui': 'grow-choice' } }, [
+        el('p', { text: t('Grow a town') }),
+        item('grow-here', 'grow', t('On this island'), () => showTownKinds('here'), true),
+        item('grow-new', 'island', t('On a new island'), () => showTownKinds('new'), true),
+        back('grow-back', showItems),
+      ]),
+    );
+  };
+
   /**
-   * The town kinds, as a grid: Surprise me first (the dice, as before), then the eight kinds. Where the
-   * island is the one there is, a kind it cannot grow is shown greyed; on a new island every kind is
+   * Grow a town, third screen: what kind. Surprise me first (the dice, as before), then the eight
+   * kinds. On this island a kind it cannot grow is shown greyed; on a new island every kind is
    * offered and an island is found to suit it.
    */
-  const townGrid = (where: 'here' | 'new'): { grid: HTMLElement; why: HTMLElement; ask(isShown: () => boolean): void } => {
+  const showTownKinds = (where: 'here' | 'new'): void => {
     const rows = new Map<Character, HTMLButtonElement>();
     // Why a greyed kind cannot be grown here: said on hover (the row's title) and, for a finger, in a line
     // under the list when the row is pressed. The row is aria-disabled, not disabled, so both can happen.
@@ -426,60 +436,32 @@ export function createMenu(actions: MenuActions): Menu {
     }
     const any = kindItem('town-any', 'dice', t('Surprise me'), grow(null));
     any.classList.add('lc-kind-any');
-    const grid = el('div', { class: 'lc-kind-grid', attrs: { 'data-ui': 'town-kinds', 'data-where': where } }, [any, ...rows.values()]);
-    return {
-      grid,
-      why,
-      ask(isShown) {
-        const can = actions.townKindsHere((kind, ok) => {
-          if (isShown()) mark(kind, ok);
-        });
-        for (const kind of CHARACTERS) mark(kind, can[kind]);
-      },
-    };
-  };
-
-  /** Grow a town on the island there is (the grow-here note): what kind. Back closes the menu. */
-  const showTownKinds = (): void => {
-    const kinds = townGrid('here');
-    const shown = el('div', { class: 'lc-confirm lc-choice lc-kinds lc-kinds-wide', attrs: { 'data-ui': 'grow-here' } }, [
+    const screen = el('div', { class: 'lc-confirm lc-choice lc-kinds lc-kinds-wide', attrs: { 'data-ui': 'town-kinds', 'data-where': where } }, [
       el('p', { text: t('What kind of town?') }),
-      kinds.grid,
-      kinds.why,
-      back('town-back', () => api.close()),
+      where === 'new' ? leaving() : null,
+      el('div', { class: 'lc-kind-grid' }, [any, ...rows.values()]),
+      why,
+      back('town-back', showGrow),
     ]);
-    panel.replaceChildren(shown);
-    kinds.ask(() => panel.contains(shown));
+    panel.replaceChildren(screen);
+    if (where === 'here') {
+      const can = actions.townKindsHere((kind, ok) => {
+        if (panel.contains(screen)) mark(kind, ok);
+      });
+      for (const kind of CHARACTERS) mark(kind, can[kind]);
+    }
   };
 
-  /**
-   * New island, second screen: a town on it (what kind) first, then an empty island (what kind of
-   * island), saying what becomes of the town there is now. Picking one is the confirmation.
-   */
-  const showNewIsland = (): void => {
-    const kinds = townGrid('new');
+  /** New island, second screen: what kind of island (saying what becomes of the town there is now). */
+  const showIslandKinds = (): void => {
     panel.replaceChildren(
-      screen(
-        'new-island',
-        t('New island'),
-        [
-          leaving(),
-          section(t('Grow a town on it')),
-          kinds.grid,
-          section(t('Empty island')),
-          el('div', { class: 'lc-kind-grid', attrs: { 'data-ui': 'island-kinds' } }, [
-            (() => {
-              const any = kindItem('new-yes', 'dice', t('Surprise me'), (signal) => actions.newIsland(null, signal));
-              any.classList.add('lc-kind-any');
-              return any;
-            })(),
-            ...ISLAND_KINDS.map((kind) => kindItem(`island-${kind}`, `isle-${kind}`, t(ISLAND_KIND_NAMES[kind]), (signal) => actions.newIsland(kind, signal))),
-          ]),
-        ],
-        'new-back',
-        showItems,
-        true,
-      ),
+      el('div', { class: 'lc-confirm lc-choice lc-kinds', attrs: { 'data-ui': 'confirm' } }, [
+        el('p', { text: t('What kind of island?') }),
+        leaving(),
+        kindItem('new-yes', 'dice', t('Surprise me'), (signal) => actions.newIsland(null, signal)),
+        ...ISLAND_KINDS.map((kind) => kindItem(`island-${kind}`, `isle-${kind}`, t(ISLAND_KIND_NAMES[kind]), (signal) => actions.newIsland(kind, signal))),
+        back('new-back', showItems),
+      ]),
     );
   };
 
@@ -514,13 +496,6 @@ export function createMenu(actions: MenuActions): Menu {
     },
     open() {
       showItems();
-      panel.removeAttribute('hidden');
-      button.setAttribute('aria-expanded', 'true');
-    },
-    openGrowHere() {
-      callOff();
-      // The planner's word on the kinds that may fall back takes a moment: asked as the screen opens.
-      showTownKinds();
       panel.removeAttribute('hidden');
       button.setAttribute('aria-expanded', 'true');
     },

@@ -474,7 +474,7 @@ describe('desktop: mouse and keys', () => {
     await page.click('[data-ui="menu-button"]');
     const rows = `[...document.querySelectorAll('[data-ui="menu"] [data-menu]')].map((b) => b.dataset.menu)`;
     // Short: the rest is one tap deeper.
-    expect(await js(page, rows)).toEqual(['new', 'towns', 'share-save', 'settings', 'whats-new']);
+    expect(await js(page, rows)).toEqual(['grow', 'new', 'towns', 'share-save', 'settings', 'whats-new']);
     await page.click('[data-menu="share-save"]');
     expect(await js(page, rows)).toEqual(['share', 'postcard', 'download', 'open', 'share-back']);
     await page.click('[data-menu="share-back"]');
@@ -552,8 +552,8 @@ describe('desktop: mouse and keys', () => {
     await page.mouse.click(...(await ground(page, 24, 27)));
     await page.click('[data-ui="menu-button"]');
     await page.click('[data-menu="new"]');
-    await page.waitForSelector('[data-ui="new-island"]');
-    expect(await page.textContent('[data-ui="new-island"]')).toContain('The town you have now stays in My towns.');
+    await page.waitForSelector('[data-ui="confirm"]');
+    expect(await page.textContent('[data-ui="confirm"]')).toContain('The town you have now stays in My towns.');
     await page.click('[data-menu="new-back"]');
     await page.waitForSelector('[data-menu="share-save"]');
     expect(await js(page, 'window.__lc.world().seed')).toBe(seed);

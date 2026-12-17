@@ -1,9 +1,10 @@
-// Grow a town (design section 15a) in a real browser. A town comes with New island (its first half: what
-// kind of town, and an island is found to suit it) or, while the island is still empty, from the note
-// beside the menu button ("Empty island. Grow a town here?"), which asks what kind for this island
-// (greyed where it cannot grow it). The town fills the island while the camera stays usable, a click
-// skips to the end, one undo puts the island back as it was. Back works at every step; on a phone every
-// choice is on screen.
+// Grow a town (design section 15a) in a real browser: the menu entry fills
+// the island while the camera stays usable, a click skips to the end, one
+// undo puts the island back as it was. The entry asks where (this island or
+// a new one) and then what kind of town: Surprise me as before, or a kind,
+// which is what grows (greyed where this island cannot grow it); on a new
+// island the island is found to suit the kind. New island asks what kind of
+// island. Back works at every step; on a phone every choice is on screen.
 
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { Page } from 'playwright';
@@ -30,14 +31,15 @@ const riverColumns = `window.__lc.terrain().material.filter((m) => m === 4).leng
 const pinDice = (page: Page): Promise<unknown> => page.evaluate('Date.now = () => 3; Math.random = () => 0.5;');
 
 describe('grow a town', () => {
-  test('the empty island\'s note grows a town; dragging still orbits; a click skips; one undo empties it', async () => {
+  test('the menu entry grows a town; dragging still orbits; a click skips; one undo empties it', async () => {
     const { page, errors } = await app.open('/?seed=3&gen=1');
     await page.waitForFunction('window.__lc !== undefined');
     const start = (await page.evaluate(blocks)) as number;
 
-    // The note opens the menu on what kind of town, for this island: the dice's kind.
-    await page.click('[data-ui="grow-here-grow"]');
-    await page.waitForSelector('[data-ui="grow-here"]');
+    await page.click('[data-ui="menu-button"]');
+    await page.click('[data-menu="grow"]');
+    // The second screen asks where, the third what kind: on this island, the dice's kind.
+    await page.click('[data-menu="grow-here"]');
     await page.click('[data-menu="town-any"]');
     await page.waitForFunction(growing);
     await page.waitForFunction(`${blocks} > 10`);
@@ -59,14 +61,11 @@ describe('grow a town', () => {
     expect(grown).toBeGreaterThan(200);
     expect(await page.evaluate('window.__lc.world().floors.size')).toBeGreaterThan(100);
 
-    expect(await page.isHidden('[data-ui="grow-here-note"]')).toBe(true);
-
-    // One undo step for the whole growth: back to the starting trees, and the note is back.
+    // One undo step for the whole growth: back to the starting trees.
     await page.click('[data-ui="undo"]');
     await page.waitForFunction(`${blocks} === ${start}`);
     expect(await page.evaluate('window.__lc.world().floors.size')).toBe(0);
     expect(await page.evaluate('window.__lc.game.canUndo')).toBe(false);
-    await page.waitForSelector('[data-ui="grow-here-note"]:not([hidden])');
 
     // Redo brings the whole town back.
     await page.click('[data-ui="redo"]');
@@ -74,28 +73,7 @@ describe('grow a town', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the note: Back closes the menu; it stays for land shaping and goes once built on', async () => {
-    const { page, errors } = await app.open('/?seed=5&gen=1');
-    await page.waitForFunction('window.__lc !== undefined');
-    // The note: Grow → what kind → Back closes the menu; nothing grew.
-    await page.waitForSelector('[data-ui="grow-here-note"]:not([hidden])');
-    await page.click('[data-ui="grow-here-grow"]');
-    await page.waitForSelector('[data-ui="grow-here"]');
-    expect(await page.textContent('[data-ui="grow-here"]')).not.toContain('The town you have now');
-    await page.click('[data-menu="town-back"]');
-    expect(await page.isHidden('[data-ui="menu"]')).toBe(true);
-    expect(await page.evaluate(growing)).toBe(false);
-
-    // Land shaping is not building: the note stays. A piece put down: it goes.
-    expect(await page.evaluate(`(() => { const h = window.__lc.terrain().height; const i = h.findIndex((v) => v >= 2 && v <= 3); return window.__lc.edit({ type: 'land', up: [i], down: [] }); })()`)).toBe(true);
-    await page.waitForTimeout(100);
-    expect(await page.isVisible('[data-ui="grow-here-note"]')).toBe(true);
-    await page.mouse.click(640, 400);
-    await page.waitForFunction(`window.__lc.world().blocks.size > 0 && document.querySelector('[data-ui="grow-here-note"]').hidden`);
-    expect(errors).toEqual([]);
-  });
-
-  test('New island: a town on it or an empty one; Back and Escape; an empty island\'s note, closed, stays closed', async () => {
+  test('Back at every step; Escape closes; Surprise me on a new island grows there as before', async () => {
     const { page, errors } = await app.open('/?seed=5&gen=1');
     await page.waitForFunction('window.__lc !== undefined');
     // Put something down, so there is a town to lose.
@@ -103,44 +81,49 @@ describe('grow a town', () => {
     await page.waitForFunction(`window.__lc.world().blocks.size > 0`);
     const seed = (await page.evaluate('window.__lc.world().seed')) as number;
 
-    // New island: a town on it first, then an empty island; where the town there is now goes, said once.
     await page.click('[data-ui="menu-button"]');
-    await page.click('[data-menu="new"]');
-    await page.waitForSelector('[data-ui="new-island"]');
-    expect(await page.textContent('[data-ui="new-island"]')).toContain('The town you have now stays in My towns.');
-    expect(await page.isVisible('[data-ui="town-kinds"][data-where="new"]')).toBe(true);
-    expect(await page.isVisible('[data-menu="island-plains"]')).toBe(true);
-    // Back to the menu; Escape closes from the kind screen; nothing happened.
-    await page.click('[data-menu="new-back"]');
+    await page.click('[data-menu="grow"]');
+    await page.waitForSelector('[data-ui="grow-choice"]');
+    expect(await page.textContent('[data-ui="grow-choice"]')).toContain('On this island');
+    expect(await page.textContent('[data-ui="grow-choice"]')).toContain('On a new island');
+    // Where → back to the menu.
+    await page.click('[data-menu="grow-back"]');
     await page.waitForSelector('[data-menu="share-save"]');
-    await page.click('[data-menu="new"]');
+    // What kind (this island) → back to where. Growing over this island leaves nothing behind (one undo; a town built by hand stays in My towns), so no line.
+    await page.click('[data-menu="grow"]');
+    await page.click('[data-menu="grow-here"]');
+    await page.waitForSelector('[data-ui="town-kinds"]');
+    expect(await page.textContent('[data-ui="town-kinds"]')).not.toContain('The town you have now');
+    await page.click('[data-menu="town-back"]');
+    await page.waitForSelector('[data-ui="grow-choice"]');
+    // What kind (a new island): where the town there is now goes (it stays in My towns), said once, here.
+    await page.click('[data-menu="grow-new"]');
+    await page.waitForSelector('[data-ui="town-kinds"][data-where="new"]');
+    expect(await page.textContent('[data-ui="town-kinds"]')).toContain('The town you have now stays in My towns.');
+    // Escape closes the menu from a kind screen; nothing happened.
     await page.keyboard.press('Escape');
     expect(await page.isHidden('[data-ui="menu"]')).toBe(true);
+    // New island's kind screen → back to the menu.
+    await page.click('[data-ui="menu-button"]');
+    await page.click('[data-menu="new"]');
+    await page.waitForSelector('[data-ui="confirm"]');
+    await page.click('[data-menu="new-back"]');
+    await page.waitForSelector('[data-menu="share-save"]');
+    await page.click('[data-ui="menu-button"]');
     expect(await page.evaluate(growing)).toBe(false);
     expect(await page.evaluate('window.__lc.world().seed')).toBe(seed);
 
     // Surprise me on a new island: a new island and the dice's town, at once.
     await pinDice(page);
     await page.click('[data-ui="menu-button"]');
-    await page.click('[data-menu="new"]');
-    await page.click('[data-ui="town-kinds"] [data-menu="town-any"]');
+    await page.click('[data-menu="grow"]');
+    await page.click('[data-menu="grow-new"]');
+    await page.click('[data-menu="town-any"]');
     await page.waitForFunction(growing);
     expect(await page.evaluate('window.__lc.world().seed')).not.toBe(seed);
     await page.keyboard.press('Space');
     await page.waitForFunction(`!${growing}`);
     expect(await page.evaluate(blocks)).toBeGreaterThan(200);
-
-    // New island → Surprise me (empty): the note is back; closed, it stays closed for this island.
-    await page.click('[data-ui="menu-button"]');
-    await page.click('[data-menu="new"]');
-    await page.click('[data-menu="new-yes"]');
-    await page.waitForSelector('[data-ui="grow-here-note"]:not([hidden])');
-    await page.click('[data-ui="grow-here-close"]');
-    expect(await page.isHidden('[data-ui="grow-here-note"]')).toBe(true);
-    await page.mouse.click(640, 400);
-    await page.click('[data-ui="undo"]');
-    await page.waitForTimeout(100);
-    expect(await page.isHidden('[data-ui="grow-here-note"]')).toBe(true);
     expect(errors).toEqual([]);
   });
 
@@ -148,7 +131,9 @@ describe('grow a town', () => {
     // Generator 1's island 2 has no river; it does have room for a forum (the planner levels one where it must).
     const { page, errors } = await app.open('/?seed=2&gen=1');
     await page.waitForFunction('window.__lc !== undefined');
-    await page.click('[data-ui="grow-here-grow"]');
+    await page.click('[data-ui="menu-button"]');
+    await page.click('[data-menu="grow"]');
+    await page.click('[data-menu="grow-here"]');
     // The planner's word on the marble city and the castle town comes in a moment.
     await page.waitForSelector('[data-menu="town-castle"][data-can="true"]');
     await page.waitForSelector('[data-menu="town-marble"][data-can="true"]');
@@ -178,7 +163,8 @@ describe('grow a town', () => {
     await page.waitForFunction('window.__lc !== undefined');
     await pinDice(page);
     await page.click('[data-ui="menu-button"]');
-    await page.click('[data-menu="new"]');
+    await page.click('[data-menu="grow"]');
+    await page.click('[data-menu="grow-new"]');
     await page.click('[data-menu="town-river"]');
     await page.waitForFunction(growing);
     expect(await page.evaluate(banner)).toContain('A river town is growing.');
@@ -206,6 +192,8 @@ describe('grow a town', () => {
     const kept = `window.__lc.keeper.current`;
     const keptIds = async (): Promise<string[]> => (await page.evaluate(`window.__lc.keeper.list().then((l) => l.map((t) => t.id))`)) as string[];
     const seed = (): Promise<number> => page.evaluate('window.__lc.world().seed') as Promise<number>;
+    // Erase one tree by hand: a change of the player's to the town on screen.
+    const byHand = `(() => { const w = window.__lc.world(); const c = [...w.blocks].find(([, b]) => b.kind === 'tree'); return c ? window.__lc.edit({ type: 'eraseBlock', cell: c[0] }) : false; })()`;
 
     // A town built by hand.
     await page.mouse.click(640, 400);
@@ -216,7 +204,7 @@ describe('grow a town', () => {
     const seed1 = await seed();
     await page.click('[data-ui="menu-button"]');
     await page.click('[data-menu="new"]');
-    expect(await page.textContent('[data-ui="new-island"]')).toContain('The town you have now stays in My towns.');
+    expect(await page.textContent('[data-ui="confirm"]')).toContain('The town you have now stays in My towns.');
     await page.click('[data-menu="island-hills"]');
     await page.waitForFunction(`window.__lc.world().seed !== ${seed1}`);
     expect(await page.evaluate(kept)).toBe(null);
@@ -224,9 +212,10 @@ describe('grow a town', () => {
     await page.waitForFunction(`${kept} !== null && ${kept} !== ${JSON.stringify(first)}`);
     const second = (await page.evaluate(kept)) as string;
 
-    // New island → Castle town: the second town stays too; the castle town is a third.
+    // Grow a town → On a new island → Castle town: the second town stays too; the castle town is a third.
     await page.click('[data-ui="menu-button"]');
-    await page.click('[data-menu="new"]');
+    await page.click('[data-menu="grow"]');
+    await page.click('[data-menu="grow-new"]');
     await page.click('[data-menu="town-castle"]');
     await page.waitForFunction(growing);
     await page.keyboard.press('Space');
@@ -234,7 +223,29 @@ describe('grow a town', () => {
     await page.waitForFunction(`${kept} !== null && ![${JSON.stringify(first)}, ${JSON.stringify(second)}].includes(${kept})`);
     const third = (await page.evaluate(kept)) as string;
 
-    await page.waitForFunction(`window.__lc.keeper.list().then((l) => l.length >= 3)`);
+    // Growing again over a grown town is another try at the same town: no new entry.
+    await page.click('[data-ui="menu-button"]');
+    await page.click('[data-menu="grow"]');
+    await page.click('[data-menu="grow-here"]');
+    await page.click('[data-menu="town-any"]');
+    await page.waitForFunction(growing);
+    await page.keyboard.press('Space');
+    await page.waitForFunction(`!${growing}`);
+    expect(await page.evaluate(kept)).toBe(third);
+
+    // Changed by hand, then grown over with a chosen kind: the changed town stays kept; the new one is a fourth.
+    expect(await page.evaluate(byHand)).toBe(true);
+    await page.click('[data-ui="menu-button"]');
+    await page.click('[data-menu="grow"]');
+    await page.click('[data-menu="grow-here"]');
+    await page.waitForSelector('[data-menu="town-market"]:not([disabled])');
+    await page.click('[data-menu="town-market"]');
+    await page.waitForFunction(growing);
+    await page.keyboard.press('Space');
+    await page.waitForFunction(`!${growing}`);
+    await page.waitForFunction(`${kept} !== null && ${kept} !== ${JSON.stringify(third)}`);
+
+    await page.waitForFunction(`window.__lc.keeper.list().then((l) => l.length >= 4)`);
     const ids = await keptIds();
     for (const id of [first, second, third]) expect(ids).toContain(id);
     expect(errors).toEqual([]);
@@ -259,19 +270,16 @@ describe('grow a town', () => {
       }
     };
     await page.tap('[data-ui="menu-button"]');
-    await allTappable();
     await page.tap('[data-menu="new"]');
-    await page.waitForSelector('[data-ui="new-island"]');
+    await page.waitForSelector('[data-ui="confirm"]');
     await allTappable();
     await page.tap('[data-menu="new-back"]');
-    await page.tap('[data-menu="settings"]');
-    await page.waitForSelector('[data-ui="settings"]');
+    await page.tap('[data-menu="grow"]');
     await allTappable();
-    await page.tap('[data-menu="settings-back"]');
-    await page.tap('[data-menu="share-save"]');
+    await page.tap('[data-menu="grow-new"]');
     await allTappable();
-    await page.tap('[data-ui="menu-button"]');
-    await page.tap('[data-ui="grow-here-grow"]');
+    await page.tap('[data-menu="town-back"]');
+    await page.tap('[data-menu="grow-here"]');
     await page.waitForSelector('[data-menu="town-castle"][data-can="true"]');
     await allTappable();
     await page.tap('[data-menu="town-any"]');
