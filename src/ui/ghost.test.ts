@@ -51,10 +51,10 @@ describe('the surface under a piece', () => {
     );
     expect(marks).toHaveLength(2);
     expect(marks[0]).toMatchObject({ floor: expect.closeTo(CELL_H), base: expect.closeTo(2 * CELL_H) });
-    // A rim a little past the cell's sides, round the foot of the piece.
+    // Close round the tile's own corners, just outside them.
     expect(marks[0]!.x0).toBeLessThan(20);
     expect(marks[0]!.x1).toBeGreaterThan(21);
-    expect(marks[0]!.x1 - marks[0]!.x0).toBeLessThan(1.5);
+    expect(marks[0]!.x1 - marks[0]!.x0).toBeLessThan(1.15);
     // The strip straddles the line x = 21, thin across it.
     expect(marks[1]!.x0).toBeLessThan(21);
     expect(marks[1]!.x1).toBeGreaterThan(21);
