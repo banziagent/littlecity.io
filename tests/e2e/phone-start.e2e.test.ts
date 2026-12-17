@@ -71,10 +71,13 @@ describe('a phone, first visit', () => {
     expect(await on(page, 'time')).toBe(false);
     expect(await on(page, 'fly')).toBe(true);
     await page.tap('[data-ui="menu-button"]');
+    await page.tap('[data-menu="settings"]');
     expect(await page.textContent('[data-menu="stats"]')).toContain('off');
     await page.locator('[data-menu="stats"]').scrollIntoViewIfNeeded();
     await page.tap('[data-menu="stats"]');
     await page.waitForSelector('.lc-stats', { state: 'visible' });
+    await page.locator('[data-menu="settings-back"]').scrollIntoViewIfNeeded();
+    await page.tap('[data-menu="settings-back"]');
     await page.locator('[data-menu="guide"]').scrollIntoViewIfNeeded();
     await page.tap('[data-menu="guide"]');
     await page.waitForFunction('window.__lc.ui.guide.isOpen');

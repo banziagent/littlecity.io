@@ -36,7 +36,7 @@ describe('My towns', () => {
     // A new island: the menu says the town stays.
     await page.click('[data-ui="menu-button"]');
     await page.click('[data-menu="new"]');
-    expect(await page.textContent('[data-ui="confirm"]')).toContain('stays in My towns');
+    expect(await page.textContent('[data-ui="new-island"]')).toContain('stays in My towns');
     await page.evaluate(`Math.random = () => 0.25`);
     await page.click('[data-menu="new-yes"]');
     await page.waitForFunction(`${seed} !== ${firstSeed}`);

@@ -334,14 +334,22 @@ seed and wall colour.
  └──────────────────────────────────────────────────────────┘
 ```
 
-On a phone the tray is one row that scrolls sideways. ☰ holds new island,
-share link, postcard and sound (the dev tuning panel is only in the gallery, not in the game: Derek, 2026-11-20). ☀ cycles time of day:
+On a phone the tray is one row that scrolls sideways. ☰ holds New island,
+My towns, Share and save, Settings and What's new (the dev tuning panel is only in the gallery, not in the game: Derek, 2026-11-20).
+It is kept short (ben, 2026-12-17: "the hamburger menu has too many options"): the rest is one tap
+deeper, on a second screen in the same pop-up. Share and save holds share link, postcard and the town
+file out and in; Settings holds Graphics, sound and how loud, Rebuild, Raiders, Town stats and Language.
+**Graphics** is Auto (the governor, section 14, as before), or one level held: Low (the first rough
+level, with the life cut down), Balanced (the half-resolution ink) or Sharp (the sharpest). Kept in
+`lc:graphics`; a `?quality=` in the address still wins for that visit. ☀ cycles time of day:
 running → hold day → hold dusk → hold night. ⟡ (wings) is fly mode.
 
 **Choosing the kind of island** (Derek, 2026-11-20: "When you create a new
 island, you get to choose mountain island or grass island or valley, river
-valley, plains, hills"). "New island" opens a second screen, "What kind of
-island?", with a small line "The town you have now stays in My towns." (or "… will
+valley, plains, hills"). "New island" opens a second screen in two halves:
+"Grow a town on it" (the town kinds of section 15a, on an island found to suit
+the kind) first, since a new island is mostly wanted with a town (ben,
+2026-12-17), then "Empty island", the kinds of island below, with a small line "The town you have now stays in My towns." (or "… will
 be gone." where there is no My towns) when there is more on the island
 than its starting trees or its ground has been reshaped; every new-island
 path goes the same way as New island did, so the town left is kept (this screen is the
@@ -1412,8 +1420,13 @@ town is meant to show off every building combination the rules know.
 - **In the game.** Growing clears what is on the island, then plays the
   edits in order at about 25 a second so the town visibly builds itself with
   the landing bounce, district by district. A click or key skips to the end.
-  The whole growth is one undo step. The menu entry "Grow a town" opens a
-  second screen that asks where ("On this island", "On a new island"), and
+  The whole growth is one undo step. (Since 2026-12-17 the menu has no
+  "Grow a town" row: a town on a new island is New island's first half, and
+  a town on the island there is, while it is still empty, is offered by a
+  closable note beside the menu button, "Empty island. Grow a town here?",
+  `src/ui/grow-here.ts`; shaping the land does not count as building. What
+  follows describes the screens as they were.) The menu entry "Grow a town" opened a
+  second screen that asked where ("On this island", "On a new island"), and
   a third that asks "What kind of town?" (Derek, 2026-11-20: "I don't want
   it to be random. I mean, have a random option, but allow me to choose").
   All choices are bare labels with a small icon (Derek, 2026-11-20: no

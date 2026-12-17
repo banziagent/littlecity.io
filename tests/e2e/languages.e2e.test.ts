@@ -50,6 +50,7 @@ describe('languages', () => {
     await page.waitForFunction('window.__lc !== undefined');
     await page.mouse.click(640, 400);
     await page.click('[data-ui="menu-button"]');
+    await page.click('[data-menu="share-save"]');
     await page.click('[data-menu="share"]');
     await page.waitForSelector('[data-ui="toast"], [data-ui="link-box"]');
     const link = (await page.locator('[data-ui="link-box"] input').count()) ? await page.inputValue('[data-ui="link-box"] input') : ((await page.evaluate('navigator.clipboard.readText()')) as string);
@@ -68,6 +69,7 @@ describe('languages', () => {
     // A player's address has no ?seed= (that would open a fresh island again).
     await page.evaluate(`history.replaceState(null, '', '/?season=summer&weather=clear')`);
     await page.click('[data-ui="menu-button"]');
+    await page.click('[data-menu="settings"]');
     await page.click('[data-menu="language"]');
     await Promise.all([page.waitForNavigation(), page.click('[data-menu="lang-ko"]')]);
     await page.waitForFunction('window.__lc !== undefined');

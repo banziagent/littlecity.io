@@ -66,6 +66,7 @@ describe('mischief and a new island', () => {
     const { page, errors } = await app.open('/?seed=4242&mischief');
     await page.waitForFunction('window.__lc !== undefined');
     await page.click('[data-ui="menu-button"]');
+    await page.click('[data-menu="share-save"]');
     const [file] = await Promise.all([page.waitForEvent('download'), page.click('[data-menu="download"]')]);
     const saved = path.join(os.tmpdir(), `lc-mischief-${process.pid}.littlecity`);
     await file.saveAs(saved);
@@ -80,14 +81,13 @@ describe('mischief and a new island', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a nuke mid-cloud, then a new town grown on the same island: nothing of the old mischief is showing', async () => {
+  test('a nuke mid-cloud, then a new town grown on a new island: nothing of the old mischief is showing', async () => {
     const { page, errors } = await app.open('/?seed=4242&mischief');
     await page.waitForFunction('window.__lc !== undefined');
     await nukeMidCloud(page);
 
     await page.click('[data-ui="menu-button"]');
-    await page.click('[data-menu="grow"]');
-    await page.click('[data-menu="grow-here"]');
+    await page.click('[data-menu="new"]');
     await page.click('[data-menu="town-any"]');
     await page.waitForFunction('window.__lc.ui.growth.active');
     await page.keyboard.press('Space');

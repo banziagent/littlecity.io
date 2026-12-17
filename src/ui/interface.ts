@@ -13,6 +13,7 @@
 
 import { MUSIC_VOLUME_DEFAULT, MUSIC_VOLUME_EVENT, MUSIC_VOLUME_KEY, SOUND_KEY, SOUND_VOLUME_DEFAULT, SOUND_VOLUME_EVENT, SOUND_VOLUME_KEY, readVolume, soundOn, writeVolume } from '@/life/sound/volume';
 import { maybeWelcome } from './welcome';
+import { createGrowHere } from './grow-here';
 import { CELL_H, columnIndex, edgeOf, inColumnBounds, key, keyX, keyY, keyZ, NO_CELL, type CellKey } from '@/core/grid';
 import type { Vec3 } from '@/core/mat4';
 import type { Edit, Terrain, World } from '@/core/world';
@@ -44,7 +45,7 @@ import { createGhostPace, ghostFor, ghostForLand, ghostForRun } from './ghost';
 import { createGuide, type Guide } from './guide';
 import { areaCorner, clampLength, createScrollSteps, growthOf, maxLengthOf, planRun, type Run } from './length';
 import { createMarkers } from './markers';
-import { COFFEE_URL, GITHUB_URL, createMenu } from './menu';
+import { COFFEE_URL, GITHUB_URL, createMenu, type Graphics } from './menu';
 import { createTownsSheet, type TownsHost } from './towns';
 import { createForumButton, FORUM_URL, forumGuideSection, PREVIEW_POST, type ForumAppHost, type ForumButton } from './forum-button';
 import { faceZone, pickCell, type Pick } from './pick';
@@ -97,6 +98,8 @@ export interface InterfaceHost {
   openTown(world: World): void;
   /** Added by My towns: every town the player has made (src/app/towns.ts). Without it, no menu entry. */
   towns?: Omit<TownsHost, 'newIsland'>;
+  /** Graphics (the menu's Settings): the choice in use, and the player's choice of another. Without it, no graphics row. */
+  graphics?: { current(): Graphics; choose(g: Graphics): void };
   /** The town's numbers on screen (src/ui/stats): whether they show, and the player's choice. Without it, no menu entry. */
   stats?: { readonly on: boolean; set(on: boolean): void };
   /** A town is about to be grown on the island on screen: its kind ("A harbour town"), and whether it replaces one still growing. */
@@ -498,6 +501,7 @@ export function createInterface(host: InterfaceHost): Interface {
       });
     },
     ...(host.language ? { language: host.language } : {}),
+    ...(host.graphics ? { graphics: host.graphics } : {}),
     ...(towns ? { myTowns: () => void towns.open() } : {}),
     shareLink: () => void share(),
     postcard: () => void postcard(),
@@ -533,9 +537,9 @@ export function createInterface(host: InterfaceHost): Interface {
     guide: () => guide.toggle(),
     showGuide: isPhone,
     ...(whatsNewItems.length > 0 ? { whatsNew: () => showWhatsNew('menu') } : {}),
-    // The red dots (./dots.ts): Grow a town until first chosen, and the Almanac's row on a phone.
-    dot: (row) => (row === 'grow' ? dots.showing('grow') : row === 'guide' ? dots.showing('almanac') : false),
-    tried: (row) => void (row === 'grow' && dots.used('grow')),
+    // The red dots (./dots.ts): New island (where a town is grown) until first chosen, and the Almanac's row on a phone.
+    dot: (row) => (row === 'new' ? dots.showing('grow') : row === 'guide' ? dots.showing('almanac') : false),
+    tried: (row) => void (row === 'new' && dots.used('grow')),
     ...(host.stats ? { stats: () => host.stats!.on, setStats: (on: boolean) => host.stats!.set(on) } : {}),
     rebuild: () => mischiefOf(view.stage).rebuild,
     setRebuild(on) {
@@ -1690,9 +1694,33 @@ export function createInterface(host: InterfaceHost): Interface {
           // The whole growth is one undo step: leave it where it is, and take it back.
           growth.stop();
           game.undo();
+          // They have just said no to a town here: no note offering one.
+          growHere.close();
         },
       })
     : { waiting: false, townChanged() {}, grown() {}, dispose() {} };
+
+  // "Empty island. Grow a town here?" (./grow-here.ts): while the island is empty, a note beside the menu
+  // button opens the town kinds for it. Not in a scenario, nor over anything else that is up.
+  const growHere = createGrowHere({
+    empty: () => onlyStartingTrees(game.world, game.terrain),
+    seed: () => game.world.seed,
+    busy: () =>
+      scenarioPage ||
+      (host.visiting?.() ?? false) ||
+      growth.active ||
+      welcome.waiting ||
+      root.querySelector('.lc-welcome:not(.lc-grow-here)') !== null ||
+      whatsNewEl !== null ||
+      menu.isOpen ||
+      tutorial.showing ||
+      fly.active ||
+      root.classList.contains('lc-flying') ||
+      guide.isOpen ||
+      (towns?.isOpen ?? false),
+    grow: () => menu.openGrowHere(),
+  });
+  root.append(growHere.el);
 
   // ── the tutorial hand (./tutorial.ts) ──────────────────────────────────
   /** Where a piece just placed in a cell stands, its top (a block) or its face (a floor). */
@@ -1934,6 +1962,7 @@ export function createInterface(host: InterfaceHost): Interface {
       showFlyCorner();
       whatsNewFrame();
       unlockNotes.frame();
+      growHere.frame();
     },
     sync() {
       worldVersion++;
@@ -1944,6 +1973,7 @@ export function createInterface(host: InterfaceHost): Interface {
       collector.changed(game.shape);
       guide.townChanged();
       welcome.townChanged();
+      growHere.townChanged();
       if (hoverAt) ghostPace.want();
     },
     debug: () => ({

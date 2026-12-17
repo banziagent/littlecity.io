@@ -53,14 +53,14 @@ describe('desktop', () => {
     await settle(page);
     await page.screenshot({ path: path.join(SHOTS, 'desktop-dots.png') });
     await page.click('[data-ui="menu-button"]');
-    expect(await dotOn(page, '[data-menu="grow"]')).toBe(true);
+    expect(await dotOn(page, '[data-menu="new"]')).toBe(true);
     // On a wide screen the Almanac has its own button, not a menu row.
     expect(await page.locator('[data-menu="guide"]').count()).toBe(0);
     await settle(page);
     await page.screenshot({ path: path.join(SHOTS, 'desktop-menu.png'), clip: { x: 0, y: 0, width: 420, height: 420 } });
 
     // Grow a town: its row's dot, and the menu button's with it.
-    await page.click('[data-menu="grow"]');
+    await page.click('[data-menu="new"]');
     await page.keyboard.press('Escape');
     await gone(page, '[data-ui="menu-button"]');
     expect((await dots(page)).menu).toBe(false);
@@ -95,7 +95,7 @@ describe('phone', () => {
     await page.tap('[data-ui="menu-button"]');
     await page.waitForSelector('[data-menu="guide"]');
     expect(await dotOn(page, '[data-menu="guide"]')).toBe(true);
-    expect(await dotOn(page, '[data-menu="grow"]')).toBe(true);
+    expect(await dotOn(page, '[data-menu="new"]')).toBe(true);
     await settle(page);
     await page.screenshot({ path: path.join(SHOTS, 'phone-menu.png') });
 
