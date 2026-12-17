@@ -823,6 +823,40 @@
   text-align: center;
   animation: lc-toast 3.2s ease-in-out forwards;
 }
+.lc-toast-long {
+  animation-duration: 7s;
+}
+
+/* The ring under a finger held still on the town (a long press erases): it fills, after a short wait, in the
+   time the press takes (interface.ts sets the two times). It takes no touches. */
+@property --lc-ring {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+.lc-ui > .lc-press-ring {
+  position: fixed;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  background: conic-gradient(var(--lc-refuse) var(--lc-ring), color-mix(in srgb, var(--lc-ink) 16%, transparent) 0);
+  -webkit-mask: radial-gradient(circle, transparent 25px, #000 26px);
+  mask: radial-gradient(circle, transparent 25px, #000 26px);
+}
+.lc-press-ring.lc-press-ring-on {
+  animation:
+    lc-ring-show 120ms ease-out var(--lc-ring-delay, 120ms) forwards,
+    lc-ring-fill var(--lc-ring-fill, 330ms) linear var(--lc-ring-delay, 120ms) forwards;
+}
+@keyframes lc-ring-show {
+  to { opacity: 1; }
+}
+@keyframes lc-ring-fill {
+  to { --lc-ring: 360deg; }
+}
 .lc-banner {
   pointer-events: auto;
   display: flex;

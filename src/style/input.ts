@@ -8,12 +8,16 @@ export const INPUT = defineStyle(
   {
     /** Mouse: press and release within this many pixels is a click; further is a drag. */
     clickSlop: 5,
-    /** Touch: a tap stays within this many pixels… */
+    /** Touch: a tap stays within this many pixels; any press lifted before the long press fires is a tap. */
     tapSlop: 10,
-    /** …and lasts at most this long. */
-    tapMs: 250,
     /** Touch: holding still this long erases. */
     longPressMs: 450,
+    /** Touch: the ring under a held finger starts filling this long after it went down (a quick tap shows none). */
+    pressRingMs: 120,
+    /** Touch: two fingers each move half this far (pixels) before they choose between tilting and the rest. */
+    twoFingerSlop: 8,
+    /** Touch: two fingers twist this many degrees before the town starts turning with them. */
+    twistStart: 15,
     /** Fences and walls: the outer part of a top face, on each side, that means "this edge". */
     edgeStrip: 0.25,
     /** Degrees of orbit per pixel dragged. */
@@ -32,8 +36,10 @@ export const INPUT = defineStyle(
   {
     clickSlop: [1, 20, 1],
     tapSlop: [2, 30, 1],
-    tapMs: [100, 600, 10],
     longPressMs: [200, 1000, 10],
+    pressRingMs: [0, 400, 10],
+    twoFingerSlop: [2, 30, 1],
+    twistStart: [0, 45, 1],
     edgeStrip: [0.05, 0.45, 0.01],
     orbitYaw: [0.1, 1, 0.05],
     orbitPitch: [0.1, 1, 0.05],

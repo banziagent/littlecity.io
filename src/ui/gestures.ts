@@ -1,10 +1,10 @@
 // Reading the pointer (design section 7, "Actions"). Owner: Interface.
 //
 //   Action          Mouse / trackpad                 Touch
-//   use the tool    click (within 5 px)              tap (within 10 px, 250 ms)
-//   erase           right click                      long press 450 ms
-//   orbit           left drag                        one-finger drag
-//   pan             right drag                       two-finger drag
+//   use the tool    click (within 5 px)              tap (within 10 px, lifted before the long press)
+//   erase           right click                      long press 450 ms (a ring fills under the finger)
+//   orbit           left drag                        two-finger twist (turn); two fingers up or down together (tilt)
+//   pan             right drag                       one-finger drag, or two fingers moving
 //   zoom            scroll or pinch                  pinch
 //   paint a run     Shift + drag                     (not in v1)
 //   shape the land  drag (Raise, Dig, Level held)    one-finger drag (Raise, Dig, Level held)
@@ -13,8 +13,14 @@
 // While a land tool is held (sink.dragPaints), a plain drag that starts on
 // the land paints a stroke instead of turning the camera: the drag shapes
 // the ground, as the tool promises. A drag that starts on the sea or beside
-// the island still orbits; Shift-drag paints from anywhere; right drag pans;
-// two fingers pan and zoom. A click or tap is still a click.
+// the island still orbits (pans, by touch); Shift-drag paints from anywhere;
+// right drag pans. A click or tap is still a click.
+//
+// Touch follows the phone map and city-builder habit: one finger slides the
+// picture; two fingers pinch to zoom, twist to turn and slide together to pan,
+// or, moved up or down side by side, tilt. Which of the two the fingers mean is
+// chosen once, after both have moved a little (INPUT.twoFingerSlop), and the
+// twist only starts turning past INPUT.twistStart, so a plain pinch never spins.
 //
 // createGestures() is the recogniser: it is fed plain pointer samples and
 // calls a sink with what they mean. It knows nothing about the DOM or the
@@ -45,6 +51,16 @@ export interface GestureSink {
   erase(x: number, y: number): void;
   /** Dragged by this many pixels: turn the camera. */
   orbit(dx: number, dy: number): void;
+  /**
+   * Two fingers twisted by this many degrees, clockwise on the screen positive: turn the town with them.
+   * Without it a twist does nothing.
+   */
+  rotate?(degrees: number): void;
+  /**
+   * A finger is held still here and erases in `ms` milliseconds unless it lifts or moves first (a ring
+   * fills under it); null when that press ended, by erasing or not.
+   */
+  holding?(at: { x: number; y: number; ms: number } | null): void;
   /** Dragged by this many pixels: slide the picture. */
   pan(dx: number, dy: number): void;
   /** Zoom by a factor about a point. */
@@ -102,7 +118,8 @@ export interface Gestures {
 }
 
 type MouseMode = 'idle' | 'press' | 'orbit' | 'pan' | 'run';
-type TouchMode = 'idle' | 'press' | 'orbit' | 'two' | 'spent' | 'run';
+/** two: two fingers down, not yet moved enough to say what they mean; pinch: pan, zoom and turn; tilt: up or down together. */
+type TouchMode = 'idle' | 'press' | 'pan' | 'two' | 'pinch' | 'tilt' | 'spent' | 'run';
 
 interface Finger {
   x: number;
@@ -118,20 +135,52 @@ export function createGestures(sink: GestureSink, scheduler: Scheduler = realTim
   // ── touch ──
   let touch: TouchMode = 'idle';
   const fingers = new Map<number, Finger>();
-  let pressT = 0;
   let pressTimer: unknown = null;
-  let lastCx = 0, lastCy = 0, lastSpread = 0;
+  let lastCx = 0, lastCy = 0, lastSpread = 0, lastAngle = 0;
+  /** Two fingers: where they started (to choose pinch or tilt), and how far they have twisted (before the turn starts). */
+  let twoStart: { cx: number; cy: number; spread: number; angle: number; a: Finger; b: Finger } | null = null;
+  let twisted = 0;
+  let turning = false;
 
   const setDragging = (on: boolean): void => sink.dragging?.(on);
 
   const cancelPress = (): void => {
-    if (pressTimer !== null) scheduler.clear(pressTimer);
+    if (pressTimer === null) return;
+    scheduler.clear(pressTimer);
     pressTimer = null;
+    sink.holding?.(null);
   };
 
-  const twoFingers = (): { cx: number; cy: number; spread: number } => {
+  const twoFingers = (): { cx: number; cy: number; spread: number; angle: number; a: Finger; b: Finger } => {
     const [a, b] = [...fingers.values()] as [Finger, Finger];
-    return { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, spread: Math.hypot(a.x - b.x, a.y - b.y) };
+    return {
+      cx: (a.x + b.x) / 2,
+      cy: (a.y + b.y) / 2,
+      spread: Math.hypot(a.x - b.x, a.y - b.y),
+      angle: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI,
+      a: { ...a },
+      b: { ...b },
+    };
+  };
+  /** The smallest turn from one angle to another, in degrees (−180 … 180). */
+  const turnBetween = (from: number, to: number): number => ((((to - from) % 360) + 540) % 360) - 180;
+  /** Ends a camera drag by touch (for the cursor). */
+  const touchDragging = (): boolean => touch === 'pan' || touch === 'two' || touch === 'pinch' || touch === 'tilt';
+
+  /**
+   * What two fingers mean, once they have moved: tilt when, side by side, both went the same way up or
+   * down; otherwise pinch (pan, zoom, turn). Fingers report one at a time, so this waits until both have
+   * moved, unless one alone has gone a long way (a pinch with the other finger still); null: wait.
+   */
+  const chooseTwo = (g: ReturnType<typeof twoFingers>): TouchMode | null => {
+    const s = twoStart!;
+    const ax = g.a.x - s.a.x, ay = g.a.y - s.a.y, bx = g.b.x - s.b.x, by = g.b.y - s.b.y;
+    const ma = Math.hypot(ax, ay), mb = Math.hypot(bx, by);
+    const slop = INPUT.twoFingerSlop;
+    if (Math.min(ma, mb) < slop / 2) return ma + mb > 3 * slop ? 'pinch' : null;
+    const sideBySide = Math.abs(s.b.y - s.a.y) < Math.abs(s.b.x - s.a.x);
+    const together = Math.sign(ay) === Math.sign(by) && Math.abs(ay) > 2 * Math.abs(ax) && Math.abs(by) > 2 * Math.abs(bx);
+    return sideBySide && together ? 'tilt' : 'pinch';
   };
 
   const touchDown = (p: PointerSample): void => {
@@ -146,31 +195,36 @@ export function createGestures(sink: GestureSink, scheduler: Scheduler = realTim
       touch = 'press';
       startX = lastX = p.x;
       startY = lastY = p.y;
-      pressT = p.t;
       cancelPress();
       pressTimer = scheduler.set(() => {
         pressTimer = null;
+        sink.holding?.(null);
         if (touch !== 'press') return;
         // Held still long enough: erase, and the lift that follows does nothing.
         touch = 'spent';
         sink.erase(startX, startY);
       }, INPUT.longPressMs);
+      sink.holding?.({ x: p.x, y: p.y, ms: INPUT.longPressMs });
       return;
     }
     cancelPress();
     if (touch === 'run') sink.runEnd();
     if (fingers.size === 2 && touch !== 'spent') {
-      if (touch === 'orbit') setDragging(false);
+      if (touch === 'pan') setDragging(false);
       touch = 'two';
       const g = twoFingers();
+      twoStart = g;
+      twisted = 0;
+      turning = false;
       lastCx = g.cx;
       lastCy = g.cy;
       lastSpread = g.spread;
+      lastAngle = g.angle;
       setDragging(true);
       return;
     }
     // A third finger, or a finger added after the gesture was used up: wait for all of them to lift.
-    if (touch === 'two' || touch === 'orbit') setDragging(false);
+    if (touchDragging()) setDragging(false);
     touch = 'spent';
   };
 
@@ -191,40 +245,61 @@ export function createGestures(sink: GestureSink, scheduler: Scheduler = realTim
         sink.runMove(p.x, p.y);
         return;
       }
-      touch = 'orbit';
-      lastX = p.x;
-      lastY = p.y;
+      // The picture follows the finger from where it went down: the slop is not lost.
+      touch = 'pan';
+      lastX = startX;
+      lastY = startY;
       setDragging(true);
-      return;
     }
-    if (touch === 'orbit') {
-      sink.orbit(p.x - lastX, p.y - lastY);
+    if (touch === 'pan') {
+      sink.pan(p.x - lastX, p.y - lastY);
       lastX = p.x;
       lastY = p.y;
       return;
     }
-    if (touch === 'two' && fingers.size === 2) {
-      const g = twoFingers();
+    if (fingers.size !== 2 || !(touch === 'two' || touch === 'pinch' || touch === 'tilt')) return;
+    const g = twoFingers();
+    if (touch === 'two') {
+      const chosen = chooseTwo(g);
+      if (!chosen) return;
+      touch = chosen;
+    }
+    if (touch === 'tilt') {
+      if (g.cy !== lastCy) sink.orbit(0, g.cy - lastCy);
+    } else {
       if (g.cx !== lastCx || g.cy !== lastCy) sink.pan(g.cx - lastCx, g.cy - lastCy);
       if (lastSpread > 0 && g.spread > 0 && g.spread !== lastSpread) sink.zoom(g.spread / lastSpread, g.cx, g.cy);
-      lastCx = g.cx;
-      lastCy = g.cy;
-      lastSpread = g.spread;
+      const turn = turnBetween(lastAngle, g.angle);
+      if (turning) {
+        if (turn !== 0) sink.rotate?.(turn);
+      } else {
+        twisted += turn;
+        if (Math.abs(twisted) >= INPUT.twistStart) {
+          turning = true;
+          // From the threshold on, the town turns with the fingers: the first degrees are not caught up.
+          const beyond = twisted - Math.sign(twisted) * INPUT.twistStart;
+          if (beyond !== 0) sink.rotate?.(beyond);
+        }
+      }
     }
+    lastCx = g.cx;
+    lastCy = g.cy;
+    lastSpread = g.spread;
+    lastAngle = g.angle;
   };
 
   const touchUp = (p: PointerSample, cancelled: boolean): void => {
     if (!fingers.delete(p.id)) return;
     cancelPress();
     if (touch === 'press') {
+      // Lifted before the long press fired (else it would be spent): a tap, however slow.
       touch = 'idle';
-      const quick = p.t - pressT <= INPUT.tapMs;
       const still = Math.hypot(p.x - startX, p.y - startY) <= INPUT.tapSlop;
-      if (!cancelled && quick && still) sink.use(startX, startY);
+      if (!cancelled && still) sink.use(startX, startY);
       return;
     }
     if (touch === 'run') sink.runEnd();
-    if (touch === 'orbit' || touch === 'two') setDragging(false);
+    if (touchDragging()) setDragging(false);
     // After a two-finger gesture the finger that stays down does nothing: no sudden orbit.
     touch = fingers.size === 0 ? 'idle' : 'spent';
   };
@@ -291,7 +366,7 @@ export function createGestures(sink: GestureSink, scheduler: Scheduler = realTim
     reset() {
       cancelPress();
       if (touch === 'run') sink.runEnd();
-      if (touch === 'orbit' || touch === 'two') setDragging(false);
+      if (touchDragging()) setDragging(false);
       fingers.clear();
       touch = 'idle';
       mouseEnd();

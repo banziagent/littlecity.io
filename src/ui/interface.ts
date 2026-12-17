@@ -282,6 +282,12 @@ const REBUILD_KEY = 'little-city.rebuild';
 const RAIDERS_KEY = 'little-city.raiders';
 const LAND_HINT_KEY = 'little-city.land-hint';
 const LENGTH_HINT_KEY = 'little-city.length-hint';
+/** The touch gestures note (one finger moves, pinch zooms, twist turns) has been shown: once per player. */
+const TOUCH_TIPS_KEY = 'little-city.touch-tips';
+/** Seconds of quiet (nothing open, no tutorial step, no town growing) before the touch gestures note comes. */
+const TOUCH_TIPS_QUIET = 2;
+/** Degrees of camera yaw per degree two fingers twist, so the town turns the way the fingers do. */
+const TWIST_YAW = 1;
 /** How many times the length note is shown before it is taken as read (it also stops once a length has been changed). */
 const LENGTH_HINT_TIMES = 3;
 /** How long the length note stays up, ms. */
@@ -1360,6 +1366,8 @@ export function createInterface(host: InterfaceHost): Interface {
   };
   canvas.addEventListener('pointerdown', onCanvasDown, { capture: true });
 
+  /** The ring that fills under a finger held still (a long press erases). */
+  const pressRing = el('div', { class: 'lc-press-ring', attrs: { 'data-ui': 'press-ring', 'aria-hidden': 'true', hidden: '' } });
   const sink: GestureSink = {
     use(x, y) {
       if (dismissing) return;
@@ -1408,6 +1416,27 @@ export function createInterface(host: InterfaceHost): Interface {
     orbit(dx, dy) {
       recentre = null;
       view.orbit(-dx * INPUT.orbitYaw, dy * INPUT.orbitPitch);
+    },
+    rotate(degrees) {
+      recentre = null;
+      view.orbit(TWIST_YAW * degrees, 0);
+    },
+    holding(at) {
+      // Only where a long press would erase: a tool in hand, nothing to close first, no town growing.
+      if (!at || dismissing || copying || growth.active || tray.state.idle || handHeld()) {
+        pressRing.hidden = true;
+        pressRing.classList.remove('lc-press-ring-on');
+        return;
+      }
+      const r = canvas.getBoundingClientRect();
+      pressRing.style.left = `${r.left + at.x}px`;
+      pressRing.style.top = `${r.top + at.y}px`;
+      pressRing.style.setProperty('--lc-ring-delay', `${INPUT.pressRingMs}ms`);
+      pressRing.style.setProperty('--lc-ring-fill', `${Math.max(0, at.ms - INPUT.pressRingMs)}ms`);
+      pressRing.classList.remove('lc-press-ring-on');
+      pressRing.hidden = false;
+      void pressRing.offsetWidth; // restart the fill
+      pressRing.classList.add('lc-press-ring-on');
     },
     pan(dx, dy) {
       recentre = null;
@@ -1494,6 +1523,7 @@ export function createInterface(host: InterfaceHost): Interface {
     },
   };
   const detachPointer = attachPointer(canvas, sink);
+  root.append(pressRing);
 
   // ── back to the whole island (Escape with nothing open) ────────────────
   /** The glide to the view a new island opens on: from, to, and how far along (0 to 1). */
@@ -1763,16 +1793,10 @@ export function createInterface(host: InterfaceHost): Interface {
     }
     return null;
   };
-  const tutorialParam = page.get('tutorial');
-  const automatedPage = (navigator as { webdriver?: boolean }).webdriver === true;
-  const tutorial = createTutorial({
-    view,
-    storage: store,
-    enabled: !scenarioPage && (!automatedPage || tutorialParam === 'on') && tutorialParam !== 'off',
-    forced: tutorialParam === 'on',
-    free: () =>
-      !(host.visiting?.() ?? false) &&
-      !growth.active &&
+  /** Nothing in the way: no town growing, nothing open, not flying, the welcome settled. */
+  const quiet = (): boolean =>
+    !(host.visiting?.() ?? false) &&
+    !growth.active &&
       !welcome.waiting &&
       !fly.active &&
       !menu.isOpen &&
@@ -1781,15 +1805,39 @@ export function createInterface(host: InterfaceHost): Interface {
       !sliders.some((s) => s.isOpen) &&
       !tray.popupOpen &&
       !hand.holding &&
-      !root.classList.contains('lc-flying'),
+      !root.classList.contains('lc-flying');
+  const tutorialParam = page.get('tutorial');
+  const automatedPage = (navigator as { webdriver?: boolean }).webdriver === true;
+  const tutorial = createTutorial({
+    view,
+    storage: store,
+    enabled: !scenarioPage && (!automatedPage || tutorialParam === 'on') && tutorialParam !== 'off',
+    forced: tutorialParam === 'on',
+    free: () => quiet(),
     canPlace: () => !tray.state.idle && !isToolId(tray.state.item) && !isLandTool(tray.state.item),
     canRemove: () => !tray.state.idle,
     spot: findSpot,
     stillGood: (at) => goodSpot(Math.floor(at[0]), Math.floor(at[2])) !== null,
-    undoButton: () => (undoButton.disabled || undoButton.offsetParent === null ? null : undoButton),
     touch: isCoarsePointer,
   });
   root.append(unlockNotes.el, tutorial.el);
+
+  // ── the touch gestures, said once (one finger moves, pinch zooms, twist turns) ─────────────────────
+  // For every touch player, those who knew the old gestures too: once the tutorial is done and all is quiet.
+  let touchTipsDue = true;
+  let touchTipsQuiet = 0;
+  const touchTipsFrame = (dt: number): void => {
+    if (!touchTipsDue) return;
+    if (scenarioPage || automatedPage || !isCoarsePointer() || store?.getItem(TOUCH_TIPS_KEY) === '1') {
+      touchTipsDue = false;
+      return;
+    }
+    touchTipsQuiet = tutorial.step === 'done' && quiet() ? touchTipsQuiet + dt : 0;
+    if (touchTipsQuiet < TOUCH_TIPS_QUIET) return;
+    touchTipsDue = false;
+    store?.setItem(TOUCH_TIPS_KEY, '1');
+    feedback.toast(t('Drag to move around, pinch to zoom, twist two fingers to turn'), true);
+  };
 
   // ── red dots on things to try (./dots.ts) ──────────────────────────────
   const dotsParam = page.get('dots');
@@ -1926,7 +1974,9 @@ export function createInterface(host: InterfaceHost): Interface {
       dressedThisFrame = false;
       markers.update(tray.state.item === 'change' && !tray.state.idle, game.world, game.terrain);
       const now = performance.now();
-      tutorial.frame(Math.min(0.25, (now - lastFrame) / 1000));
+      const dt = Math.min(0.25, (now - lastFrame) / 1000);
+      tutorial.frame(dt);
+      touchTipsFrame(dt);
       lastFrame = now;
       dots.frame();
       root.classList.toggle('lc-visiting', host.visiting?.() ?? false);

@@ -3,7 +3,7 @@
 //   place  "tap to place" / "left click to place", pointing at an empty spot by the town
 //     │ a piece placed by hand
 //     ▼
-//   undo   "tap to undo" at the undo button (touch) / "right click to remove" at the piece (mouse)
+//   undo   "hold to remove" (touch) / "right click to remove" (mouse), at the piece
 //     │ undone or removed, or the player builds on (a few more pieces), or it has been up a while
 //     ▼
 //   done   never again (remembered)

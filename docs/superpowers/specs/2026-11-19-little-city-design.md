@@ -384,10 +384,10 @@ targets `(x, 0, z)`.
 
 | Action | Mouse / trackpad | Touch |
 |---|---|---|
-| Use the selected tool | click (press and release within 5 px) | tap (within 10 px, 250 ms) |
-| Erase | right click, or Erase tool | long press 450 ms, or Erase tool |
-| Orbit | left drag | one-finger drag |
-| Pan | right drag | two-finger drag |
+| Use the selected tool | click (press and release within 5 px) | tap (within 10 px, lifted before the long press) |
+| Erase | right click, or Erase tool | long press 450 ms (a ring fills under the finger), or Erase tool |
+| Orbit | left drag | two-finger twist turns; two fingers side by side, up or down together, tilt |
+| Pan | right drag | one-finger drag, or two fingers moving |
 | Zoom | scroll or pinch | pinch |
 | Paint a run (floors, fences, walls, marble) | Shift + drag | not in v1 |
 | Set the held piece's length (see "Held length") | scroll over the island, or the − / + stepper | the − / + stepper |
