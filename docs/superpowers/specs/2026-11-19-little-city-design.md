@@ -334,8 +334,14 @@ seed and wall colour.
  └──────────────────────────────────────────────────────────┘
 ```
 
-On a phone the tray is one row that scrolls sideways. ☰ holds new island,
-share link, postcard and sound (the dev tuning panel is only in the gallery, not in the game: Derek, 2026-11-20). ☀ cycles time of day:
+On a phone the tray is one row that scrolls sideways. ☰ holds Grow a town, New island,
+My towns, Share and save, Settings and What's new (the dev tuning panel is only in the gallery, not in the game: Derek, 2026-11-20).
+It is kept short (ben, 2026-12-17: "the hamburger menu has too many options"): the rest is one tap
+deeper, on a second screen in the same pop-up. Share and save holds share link, postcard and the town
+file out and in; Settings holds Graphics, sound and how loud, Rebuild, Raiders, Town stats and Language.
+**Graphics** is Auto (the governor, section 14, as before), or one level held: Low (the first rough
+level, with the life cut down), Balanced (the half-resolution ink) or Sharp (the sharpest). Kept in
+`lc:graphics`; a `?quality=` in the address still wins for that visit. ☀ cycles time of day:
 running → hold day → hold dusk → hold night. ⟡ (wings) is fly mode.
 
 **Choosing the kind of island** (Derek, 2026-11-20: "When you create a new

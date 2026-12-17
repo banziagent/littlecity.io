@@ -88,7 +88,7 @@ describe('grow a town', () => {
     expect(await page.textContent('[data-ui="grow-choice"]')).toContain('On a new island');
     // Where → back to the menu.
     await page.click('[data-menu="grow-back"]');
-    await page.waitForSelector('[data-menu="share"]');
+    await page.waitForSelector('[data-menu="share-save"]');
     // What kind (this island) → back to where. Growing over this island leaves nothing behind (one undo; a town built by hand stays in My towns), so no line.
     await page.click('[data-menu="grow"]');
     await page.click('[data-menu="grow-here"]');
@@ -108,7 +108,7 @@ describe('grow a town', () => {
     await page.click('[data-menu="new"]');
     await page.waitForSelector('[data-ui="confirm"]');
     await page.click('[data-menu="new-back"]');
-    await page.waitForSelector('[data-menu="share"]');
+    await page.waitForSelector('[data-menu="share-save"]');
     await page.click('[data-ui="menu-button"]');
     expect(await page.evaluate(growing)).toBe(false);
     expect(await page.evaluate('window.__lc.world().seed')).toBe(seed);

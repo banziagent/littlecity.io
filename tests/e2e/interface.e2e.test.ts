@@ -86,6 +86,7 @@ async function pick(page: Page, item: string, tap = false): Promise<void> {
 /** Uses the menu's "Share link" and returns the link it produced (from the clipboard, or from the copy-by-hand box). */
 async function shareLinkOf(page: Page): Promise<string> {
   await page.click('[data-ui="menu-button"]');
+  await page.click('[data-menu="share-save"]');
   await page.click('[data-menu="share"]');
   await page.waitForSelector('[data-ui="toast"], [data-ui="link-box"]');
   const link = (await page.locator('[data-ui="link-box"] input').count())
@@ -468,42 +469,71 @@ describe('desktop: mouse and keys', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the menu: new island asks first; sound toggles; a refusal is shown, not thrown', async () => {
+  test('the menu: new island asks first; sound toggles; graphics holds a level; a refusal is shown, not thrown', async () => {
     const { page, errors } = await open(TOWN);
     await page.click('[data-ui="menu-button"]');
-    expect(await js(page, `[...document.querySelectorAll('[data-menu]')].map((b) => b.dataset.menu)`)).toEqual(['grow', 'towns', 'new', 'share', 'postcard', 'download', 'open', 'sound', 'rebuild', 'raiders', 'stats', 'whats-new', 'language']);
+    const rows = `[...document.querySelectorAll('[data-ui="menu"] [data-menu]')].map((b) => b.dataset.menu)`;
+    // Short: the rest is one tap deeper.
+    expect(await js(page, rows)).toEqual(['grow', 'new', 'towns', 'share-save', 'settings', 'whats-new']);
+    await page.click('[data-menu="share-save"]');
+    expect(await js(page, rows)).toEqual(['share', 'postcard', 'download', 'open', 'share-back']);
+    await page.click('[data-menu="share-back"]');
+    await page.click('[data-menu="settings"]');
+    expect(await js(page, rows)).toEqual([
+      'graphics-auto',
+      'graphics-low',
+      'graphics-balanced',
+      'graphics-sharp',
+      'music',
+      'sound',
+      'rebuild',
+      'raiders',
+      'stats',
+      'language',
+      'settings-back',
+    ]);
+
+    // Graphics: Auto until chosen; another choice holds a level and is remembered; Auto again lets it choose.
+    expect(await page.getAttribute('[data-menu="graphics-auto"]', 'aria-checked')).toBe('true');
+    await page.click('[data-menu="graphics-sharp"]');
+    expect(await page.getAttribute('[data-menu="graphics-sharp"]', 'aria-checked')).toBe('true');
+    expect(await js(page, `window.__lc.view.quality().level`)).toBe(0);
+    await page.click('[data-menu="graphics-low"]');
+    expect(await js(page, `window.__lc.view.quality().levels[window.__lc.view.quality().level].rough`)).toBe(true);
+    expect(await js(page, `localStorage.getItem('lc:graphics')`)).toBe('low');
+    await page.click('[data-menu="graphics-auto"]');
+    expect(await js(page, `localStorage.getItem('lc:graphics')`)).toBe('auto');
 
     // Raiders are off until the player switches them on (since 2026-11-27).
     expect(await js(page, `document.querySelector('[data-menu="raiders"]').textContent`)).toContain('off');
 
-    // Sound is on until the player turns it off, and the switch governs the music as well.
+    // Music and sounds each have a row: the icon switches that one alone, the slider sets its level.
+    const soundLevel = `Number(localStorage.getItem('little-city.sound-volume') ?? 1)`;
     expect(await debug(page, 'sound')).toBe(true);
     expect(await js(page, `window.__lc.music.volume`)).toBe(0.4);
+    // The speaker: sounds off, the music plays on; again, back to the level they had.
+    await page.locator('[data-ui="volume-sound"]').fill('50');
+    expect(await js(page, `localStorage.getItem('little-city.sound-volume')`)).toBe('0.5');
     await page.click('[data-menu="sound"]');
-    expect(await debug(page, 'sound')).toBe(false);
-    expect(await js(page, `window.__lc.music.volume`)).toBe(0);
-    expect(await js(page, `localStorage.getItem('little-city.sound')`)).toBe('off');
-    await page.click('[data-menu="sound"]');
-    expect(await debug(page, 'sound')).toBe(true);
+    expect(await js(page, soundLevel)).toBe(0);
     expect(await js(page, `window.__lc.music.volume`)).toBe(0.4);
-    // How loud: the music's slider (0 is off) and the sounds'.
+    expect(await page.getAttribute('[data-menu="sound"]', 'aria-pressed')).toBe('true');
+    await page.click('[data-menu="sound"]');
+    expect(await js(page, soundLevel)).toBe(0.5);
+    // The note: the music off, the sounds play on; again, back to its level.
     await page.locator('[data-ui="volume-music"]').fill('75');
     expect(await js(page, `window.__lc.music.volume`)).toBe(0.75);
     expect(await js(page, `localStorage.getItem('little-city.music-volume')`)).toBe('0.75');
+    await page.click('[data-menu="music"]');
+    expect(await js(page, `window.__lc.music.volume`)).toBe(0);
+    expect(await js(page, soundLevel)).toBe(0.5);
+    await page.click('[data-menu="music"]');
+    expect(await js(page, `window.__lc.music.volume`)).toBe(0.75);
+    // The slider down to nothing, then the note: back to a level that can be heard.
     await page.locator('[data-ui="volume-music"]').fill('0');
     expect(await js(page, `window.__lc.music.volume`)).toBe(0);
-    await page.locator('[data-ui="volume-sound"]').fill('50');
-    expect(await js(page, `localStorage.getItem('little-city.sound-volume')`)).toBe('0.5');
-    // With sound off, the slider's level is kept but nothing plays; moving a slider up turns sound on again.
-    await page.locator('[data-ui="volume-music"]').fill('60');
-    await page.click('[data-menu="sound"]');
-    expect(await debug(page, 'sound')).toBe(false);
-    expect(await js(page, `window.__lc.music.volume`)).toBe(0);
-    await page.locator('[data-ui="volume-music"]').fill('30');
-    expect(await debug(page, 'sound')).toBe(true);
-    expect(await js(page, `window.__lc.music.volume`)).toBe(0.3);
-    await page.click('[data-menu="sound"]');
-    expect(await debug(page, 'sound')).toBe(false);
+    await page.click('[data-menu="music"]');
+    expect(await js(page, `window.__lc.music.volume`)).toBeGreaterThan(0);
     await page.click('[data-ui="menu-button"]');
     expect(await page.isHidden('[data-ui="menu"]')).toBe(true);
     // The dev tuning panel is not in the game.
@@ -525,7 +555,7 @@ describe('desktop: mouse and keys', () => {
     await page.waitForSelector('[data-ui="confirm"]');
     expect(await page.textContent('[data-ui="confirm"]')).toContain('The town you have now stays in My towns.');
     await page.click('[data-menu="new-back"]');
-    await page.waitForSelector('[data-menu="share"]');
+    await page.waitForSelector('[data-menu="share-save"]');
     expect(await js(page, 'window.__lc.world().seed')).toBe(seed);
     expect(await count(page)).toBe(6);
     await page.click('[data-menu="new"]');
@@ -623,6 +653,7 @@ describe('desktop: mouse and keys', () => {
 
     const menuItem = async (id: string): Promise<void> => {
       await page.click('[data-ui="menu-button"]');
+      if (id !== 'new') await page.click('[data-menu="share-save"]');
       await page.click(`[data-menu="${id}"]`);
     };
     const [townFile] = await Promise.all([page.waitForEvent('download'), menuItem('download')]);

@@ -66,6 +66,7 @@ describe('mischief and a new island', () => {
     const { page, errors } = await app.open('/?seed=4242&mischief');
     await page.waitForFunction('window.__lc !== undefined');
     await page.click('[data-ui="menu-button"]');
+    await page.click('[data-menu="share-save"]');
     const [file] = await Promise.all([page.waitForEvent('download'), page.click('[data-menu="download"]')]);
     const saved = path.join(os.tmpdir(), `lc-mischief-${process.pid}.littlecity`);
     await file.saveAs(saved);

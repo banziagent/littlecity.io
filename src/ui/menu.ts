@@ -1,10 +1,14 @@
-// The ☰ menu (design section 7): grow a town (design 15a: a second screen
-// asks where, on this island or on a new one, and a third what kind of town),
-// new island (a second screen asks what kind of island, and says what becomes
-// of the town there is now), My towns (src/ui/towns.ts), share link,
-// postcard, town file out and in, sound, and how loud the music and the
-// sounds are. (The dev tuning panel is not in the game: removed at Derek's
-// request, 2026-11-20. It lives on in the gallery.)
+// The ☰ menu (design section 7). Kept short (ben, 2026-12-17: "the hamburger menu has too many options"):
+// the main list holds Grow a town, New island, My towns, Share and save, Settings and What's new, and everything
+// else is one tap deeper, on a second screen in the same pop-up, as the kind screens always were.
+//
+// - Grow a town and New island work as before (design 15a and section 7): Grow a town asks where (this
+//   island or a new one), then what kind of town; New island asks what kind of island.
+// - Share and save: share link, postcard, town file out and in.
+// - Settings: graphics (Auto, or one of the renderer's own levels held: src/render/quality.ts), sound
+//   and how loud, the town's switches (Rebuild, Raiders, Town stats) and the language.
+// (The dev tuning panel is not in the game: removed at Derek's request, 2026-11-20. It lives on in the
+// gallery.)
 //
 // A choice whose work takes a while (finding an island of a kind) returns a
 // promise: the menu stays open with that row marked as working and the rest
@@ -16,7 +20,6 @@ import { ISLAND_KIND_NAMES, ISLAND_KINDS, type IslandKind } from '@/terrain/kind
 import { CHARACTER_NAMES, CHARACTERS, type Character } from '@/townmaker/character';
 import { el, iconButton, isPhone, setIcon } from './dom';
 import { setDot } from './dots';
-import { icon } from './icons';
 import { track } from '@/app/analytics';
 
 /** The tip jar. On a wide screen a small link in the corner (interface.ts); on a phone, the menu's last row. */
@@ -26,6 +29,15 @@ export const GITHUB_URL = 'https://github.com/yaoderek/littlecity.io';
 
 /** What a choice does; a promise keeps the menu open, working, until it settles. */
 export type Work = void | Promise<unknown>;
+
+/**
+ * How the town is drawn (Settings, Graphics): `auto` lets the governor choose and change the level as
+ * frames come (src/render/quality.ts); the others hold one level. `low` is the first rough level with
+ * the life cut down to match (src/life/quality.ts), `balanced` the half-resolution ink, `sharp` the
+ * sharpest the screen has.
+ */
+export type Graphics = 'auto' | 'low' | 'balanced' | 'sharp';
+export const GRAPHICS: readonly Graphics[] = ['auto', 'low', 'balanced', 'sharp'];
 
 export interface MenuActions {
   /** Fills this island with a grown town: of this kind, or (null) the kind the dice choose, as before. */
@@ -71,6 +83,8 @@ export interface MenuActions {
   whatsNew?(): void;
   /** The language the game speaks: the one in use, and the player's choice of another. Left out of the menu when absent. */
   language?: { current(): Lang; choose(lang: Lang): void };
+  /** Graphics (Settings): the choice in use, and the player's choice of another. Left out of the menu when absent. */
+  graphics?: { current(): Graphics; choose(g: Graphics): void };
   /** A red dot on this row (src/ui/dots.ts): something in it not tried yet. Asked as the row is drawn. */
   dot?(row: string): boolean;
   /** This row was chosen (its dot, if any, goes for good). */
@@ -88,6 +102,9 @@ export interface Menu {
   open(): void;
   close(): void;
 }
+
+/** Where a music or sounds switch brings its level back to when the slider had turned it all the way down. */
+const CHANNEL_BACK = 0.4;
 
 /** "harbour town" → "Harbour town". */
 const capital = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
@@ -193,127 +210,23 @@ export function createMenu(actions: MenuActions): Menu {
   const leaving = (): HTMLElement | null =>
     actions.hasTown() ? el('small', { text: actions.myTowns ? t('The town you have now stays in My towns.') : t('The town you have now will be gone.') }) : null;
 
-  /** A volume row: an icon, a name and a slider 0–100. Not a menu item: the menu stays open while it is dragged. */
-  const volume = (id: string, iconId: string, label: string, value: number, set: (v: number) => void): HTMLElement => {
-    const range = el('input', {
-      attrs: { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round(value * 100)), 'aria-label': id === 'music' ? t('Music volume') : t('Sounds volume'), 'data-ui': `volume-${id}` },
-    });
-    range.addEventListener('input', () => set(Number(range.value) / 100));
-    return el('label', { class: 'lc-menu-volume' }, [el('span', { class: 'lc-btn-icon', html: icon(iconId) }), el('span', { class: 'lc-menu-volume-label', text: label }), range]);
-  };
+  /** A screen of its own in the pop-up: a heading, its rows, and Back. */
+  const screen = (ui: string, title: string, rows: (HTMLElement | null)[], backId: string, to: () => void, wide = false): HTMLElement =>
+    el('div', { class: `lc-confirm lc-choice${wide ? ' lc-kinds lc-kinds-wide' : ''}`, attrs: { 'data-ui': ui } }, [el('p', { text: title }), ...rows, back(backId, to)]);
+
+  /** A small heading over a group of rows on a second screen. */
+  const section = (text: string): HTMLElement => el('small', { class: 'lc-menu-section', text });
 
   const showItems = (): void => {
-    const showSound = (on: boolean): void => {
-      setIcon(sound, on ? 'sound-on' : 'sound-off');
-      sound.querySelector('.lc-btn-label')!.textContent = on ? t('Sound: on') : t('Sound: off');
-      sound.setAttribute('aria-label', on ? t('Sound: on') : t('Sound: off'));
-      sounds?.classList.toggle('lc-menu-volume-off', !on);
-      music?.classList.toggle('lc-menu-volume-off', !on);
-    };
-    const soundOn = actions.sound();
-    const sound = item(
-      'sound',
-      soundOn ? 'sound-on' : 'sound-off',
-      soundOn ? t('Sound: on') : t('Sound: off'),
-      () => {
-        const next = !actions.sound();
-        actions.setSound(next);
-        showSound(next);
-      },
-      true,
-    );
-    // Moving either slider up turns sound on: nobody sets a level for something that is off.
-    const music =
-      actions.musicVolume && actions.setMusicVolume
-        ? volume('music', 'music', t('Music'), actions.musicVolume(), (v) => {
-            actions.setMusicVolume!(v);
-            if (v > 0 && !actions.sound()) {
-              actions.setSound(true);
-              showSound(true);
-            }
-          })
-        : null;
-    const sounds =
-      actions.soundVolume && actions.setSoundVolume
-        ? volume('sound', 'volume', t('Sounds'), actions.soundVolume(), (v) => {
-            actions.setSoundVolume!(v);
-            if (v > 0 && !actions.sound()) {
-              actions.setSound(true);
-              showSound(true);
-            }
-          })
-        : null;
-    sounds?.classList.toggle('lc-menu-volume-off', !soundOn);
-    music?.classList.toggle('lc-menu-volume-off', !soundOn);
-    const label = (on: boolean): string => (on ? t('Rebuild: on') : t('Rebuild: off'));
-    const rebuild =
-      actions.rebuild && actions.setRebuild
-        ? item(
-            'rebuild',
-            'mend',
-            label(actions.rebuild()),
-            () => {
-              const next = !actions.rebuild!();
-              actions.setRebuild!(next);
-              rebuild!.querySelector('.lc-btn-label')!.textContent = label(next);
-              rebuild!.setAttribute('aria-label', label(next));
-            },
-            true,
-          )
-        : null;
-    const raidLabel = (on: boolean): string => (on ? t('Raiders: on') : t('Raiders: off'));
-    const raiders =
-      actions.raiders && actions.setRaiders
-        ? item(
-            'raiders',
-            'raid',
-            raidLabel(actions.raiders()),
-            () => {
-              const next = !actions.raiders!();
-              actions.setRaiders!(next);
-              raiders!.querySelector('.lc-btn-label')!.textContent = raidLabel(next);
-              raiders!.setAttribute('aria-label', raidLabel(next));
-            },
-            true,
-          )
-        : null;
-    const statsLabel = (on: boolean): string => (on ? t('Town stats: on') : t('Town stats: off'));
-    const stats =
-      actions.stats && actions.setStats
-        ? item(
-            'stats',
-            'people',
-            statsLabel(actions.stats()),
-            () => {
-              const next = !actions.stats!();
-              actions.setStats!(next);
-              stats!.querySelector('.lc-btn-label')!.textContent = statsLabel(next);
-              stats!.setAttribute('aria-label', statsLabel(next));
-            },
-            true,
-          )
-        : null;
     panel.replaceChildren(
       ...(actions.guide && actions.showGuide?.() ? [item('guide', 'guide', t('Almanac'), actions.guide)] : []),
       item('grow', 'grow', t('Grow a town'), showGrow, true),
-      el('div', { class: 'lc-menu-rule' }),
-      ...(actions.myTowns ? [item('towns', 'towns', t('My towns'), actions.myTowns)] : []),
       item('new', 'island', t('New island'), showIslandKinds, true),
-      item('share', 'share', t('Share link'), actions.shareLink),
-      item('postcard', 'postcard', t('Postcard'), actions.postcard),
+      ...(actions.myTowns ? [item('towns', 'towns', t('My towns'), actions.myTowns)] : []),
       el('div', { class: 'lc-menu-rule' }),
-      item('download', 'download', t('Save town to a file'), actions.downloadTown),
-      item('open', 'open', t('Open a town file'), () => file.click()),
-      el('div', { class: 'lc-menu-rule' }),
-      ...(music ? [music] : []),
-      sound,
-      ...(sounds ? [sounds] : []),
-      ...(rebuild ? [rebuild] : []),
-      ...(raiders ? [raiders] : []),
-      ...(stats ? [stats] : []),
-      ...(actions.whatsNew || actions.language ? [el('div', { class: 'lc-menu-rule' })] : []),
+      item('share-save', 'share', t('Share and save'), showShare, true),
+      item('settings', 'tune', t('Settings'), showSettings, true),
       ...(actions.whatsNew ? [item('whats-new', 'sparkle', t('What’s new'), actions.whatsNew)] : []),
-      ...(actions.language ? [item('language', 'language', t('Language'), showLanguages, true)] : []),
       // Phones only: Derek, 2026-11-25, wanted it in the menu there, not on the town.
       ...(isPhone()
         ? [
@@ -328,6 +241,170 @@ export function createMenu(actions: MenuActions): Menu {
             }),
           ]
         : []),
+    );
+  };
+
+  /** Share and save, second screen: the link and the postcard, then the town file out and in. */
+  const showShare = (): void => {
+    panel.replaceChildren(
+      screen(
+        'share-save',
+        t('Share and save'),
+        [
+          item('share', 'share', t('Share link'), actions.shareLink),
+          item('postcard', 'postcard', t('Postcard'), actions.postcard),
+          el('div', { class: 'lc-menu-rule' }),
+          item('download', 'download', t('Save town to a file'), actions.downloadTown),
+          item('open', 'open', t('Open a town file'), () => file.click()),
+        ],
+        'share-back',
+        showItems,
+      ),
+    );
+  };
+
+  /** A switch row: its label says its state ("Raiders: off"), and pressing it flips it with the menu left open. */
+  const toggle = (id: string, iconId: string, label: (on: boolean) => string, get: () => boolean, set: (on: boolean) => void): HTMLButtonElement => {
+    const row: HTMLButtonElement = item(
+      id,
+      iconId,
+      label(get()),
+      () => {
+        const next = !get();
+        set(next);
+        row.querySelector('.lc-btn-label')!.textContent = label(next);
+        row.setAttribute('aria-label', label(next));
+      },
+      true,
+    );
+    return row;
+  };
+
+  /** What each graphics choice is called, and the line under the choices that says what it does. */
+  const graphicsNames = (): Record<Graphics, string> => ({ auto: t('Auto'), low: t('Low'), balanced: t('Balanced'), sharp: t('Sharp') });
+  const graphicsLines = (): Record<Graphics, string> => ({
+    auto: t('Adjusts to your device as you play.'),
+    low: t('Fewer pixels and less going on, for slower devices.'),
+    balanced: t('Softer lines, steadier frames.'),
+    sharp: t('Always the sharpest picture. Needs a strong device.'),
+  });
+
+  /** Graphics: four choices side by side, the one in use marked, and a line saying what it does. */
+  const graphicsRow = (graphics: NonNullable<MenuActions['graphics']>): HTMLElement[] => {
+    const line = el('small', { class: 'lc-graphics-line', attrs: { 'data-ui': 'graphics-line', role: 'status' } });
+    const buttons = new Map<Graphics, HTMLButtonElement>();
+    const show = (now: Graphics): void => {
+      for (const [g, b] of buttons) b.setAttribute('aria-checked', String(g === now));
+      line.textContent = graphicsLines()[now];
+    };
+    for (const g of GRAPHICS) {
+      buttons.set(
+        g,
+        el('button', {
+          class: 'lc-graphics-choice',
+          text: graphicsNames()[g],
+          attrs: { type: 'button', role: 'menuitemradio', 'data-menu': `graphics-${g}` },
+          on: {
+            click: () => {
+              graphics.choose(g);
+              show(g);
+            },
+          },
+        }),
+      );
+    }
+    const group = el('div', { class: 'lc-graphics', attrs: { role: 'group', 'aria-label': t('Graphics'), 'data-ui': 'graphics' } }, [...buttons.values()]);
+    show(graphics.current());
+    return [section(t('Graphics')), group, line];
+  };
+
+  /** Settings, second screen: graphics, sound, the town's switches, and the language. */
+  const showSettings = (): void => {
+    // Music and sounds, a row each (ben, 2026-12-17): the icon before the name is that one's switch (to
+    // nothing, and back to the level it had), the slider after it its level. Each switch is for its own
+    // row alone. A player who had turned all sound off before (the old Sound: off) hears nothing until
+    // they turn one on: then only that one comes back, the other stays silent.
+    type Channel = { refresh(): void; mute(): void };
+    const channels: Channel[] = [];
+    const channel = (id: 'music' | 'sound', iconOn: string, iconOff: string, name: string, on: string, off: string, get: () => number, put: (v: number) => void): HTMLElement => {
+      let level = get();
+      let before = level > 0 ? level : CHANNEL_BACK;
+      const heard = (): boolean => level > 0 && actions.sound();
+      const range = el('input', {
+        attrs: { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round(level * 100)), 'aria-label': id === 'music' ? t('Music volume') : t('Sounds volume'), 'data-ui': `volume-${id}` },
+      });
+      const button = iconButton(heard() ? iconOn : iconOff, heard() ? on : off, { class: 'lc-menu-mute', attrs: { 'data-menu': id } });
+      const row = el('div', { class: 'lc-menu-volume' }, [button, el('span', { class: 'lc-menu-volume-label', text: name }), range]);
+      const show = (): void => {
+        const now = heard();
+        setIcon(button, now ? iconOn : iconOff);
+        button.setAttribute('aria-pressed', String(!now));
+        button.setAttribute('aria-label', now ? on : off);
+        button.title = now ? on : off;
+        row.classList.toggle('lc-menu-volume-off', !now);
+      };
+      const set = (v: number): void => {
+        level = v;
+        range.value = String(Math.round(v * 100));
+        put(v);
+        // Moving a level up where all sound was off turns sound on, with the other one kept silent.
+        if (v > 0 && !actions.sound()) {
+          for (const c of channels) if (c !== self) c.mute();
+          actions.setSound(true);
+        }
+        for (const c of channels) c.refresh();
+      };
+      const self: Channel = {
+        refresh: show,
+        mute() {
+          if (level > 0) before = level;
+          level = 0;
+          range.value = '0';
+          put(0);
+          show();
+        },
+      };
+      channels.push(self);
+      button.addEventListener('click', () => {
+        actions.tried?.(id);
+        if (heard()) self.mute();
+        else set(level > 0 ? level : before);
+      });
+      range.addEventListener('input', () => set(Number(range.value) / 100));
+      show();
+      return row;
+    };
+    const music =
+      actions.musicVolume && actions.setMusicVolume
+        ? channel('music', 'music', 'music', t('Music'), t('Music: on'), t('Music: off'), actions.musicVolume, actions.setMusicVolume)
+        : null;
+    const sounds =
+      actions.soundVolume && actions.setSoundVolume
+        ? channel('sound', 'sound-on', 'sound-off', t('Sounds'), t('Sound: on'), t('Sound: off'), actions.soundVolume, actions.setSoundVolume)
+        : // Without levels to set: the old switch for all sound.
+          toggle('sound', 'sound-on', (on) => (on ? t('Sound: on') : t('Sound: off')), actions.sound, actions.setSound);
+    const rebuild =
+      actions.rebuild && actions.setRebuild ? toggle('rebuild', 'mend', (on) => (on ? t('Rebuild: on') : t('Rebuild: off')), actions.rebuild, actions.setRebuild) : null;
+    const raiders =
+      actions.raiders && actions.setRaiders ? toggle('raiders', 'raid', (on) => (on ? t('Raiders: on') : t('Raiders: off')), actions.raiders, actions.setRaiders) : null;
+    const stats =
+      actions.stats && actions.setStats ? toggle('stats', 'people', (on) => (on ? t('Town stats: on') : t('Town stats: off')), actions.stats, actions.setStats) : null;
+    const town = [rebuild, raiders, stats].filter((r): r is HTMLButtonElement => r !== null);
+    panel.replaceChildren(
+      screen(
+        'settings',
+        t('Settings'),
+        [
+          ...(actions.graphics ? [...graphicsRow(actions.graphics), el('div', { class: 'lc-menu-rule' })] : []),
+          section(t('Sound')),
+          music,
+          sounds,
+          ...(town.length > 0 ? [el('div', { class: 'lc-menu-rule' }), section(t('Town')), ...town] : []),
+          ...(actions.language ? [el('div', { class: 'lc-menu-rule' }), item('language', 'language', t('Language'), showLanguages, true)] : []),
+        ],
+        'settings-back',
+        showItems,
+      ),
     );
   };
 
@@ -412,14 +489,15 @@ export function createMenu(actions: MenuActions): Menu {
     );
   };
 
-  /** Language, second screen: each language in its own name, the one in use marked. Choosing another saves the town and reloads. */
+  /** Language, a screen under Settings: each language in its own name, the one in use marked. Choosing another saves the town and reloads. */
   const showLanguages = (): void => {
     const language = actions.language!;
     const now = language.current();
     panel.replaceChildren(
-      el('div', { class: 'lc-confirm lc-choice', attrs: { 'data-ui': 'languages' } }, [
-        el('p', { text: t('Language') }),
-        ...LANGS.map((lang) => {
+      screen(
+        'languages',
+        t('Language'),
+        LANGS.map((lang) => {
           const row = item(`lang-${lang}`, lang === now ? 'tick' : 'language', LANG_NAMES[lang], () => {
             if (lang !== now) language.choose(lang);
           });
@@ -427,8 +505,9 @@ export function createMenu(actions: MenuActions): Menu {
           if (lang === now) row.setAttribute('aria-current', 'true');
           return row;
         }),
-        back('language-back', showItems),
-      ]),
+        'language-back',
+        showSettings,
+      ),
     );
   };
 

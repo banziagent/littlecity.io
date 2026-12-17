@@ -47,6 +47,7 @@ import { generateTerrain, initialWorld, NEW_ISLAND_GEN, terrainOf, type TerrainG
 import { download, townFromHash, townPicture, townPictures } from '@/ui/files';
 import { dressDue, onlyStartingTrees } from '@/ui/growth';
 import { isPhone } from '@/ui/dom';
+import { GRAPHICS, type Graphics } from '@/ui/menu';
 import { createInterface, type Interface } from '@/ui/interface';
 import { decodeTown, encodeTown, isTall, loadTown } from '@/world/save';
 import type { PostTown } from '@/ui/forum-button';
@@ -432,6 +433,10 @@ ui = createInterface({
       else location.replace(url.toString());
     },
   },
+  graphics: {
+    current: () => graphicsChoice,
+    choose: (g: Graphics) => chooseGraphics(g),
+  },
   stats: {
     get on() {
       return statsOn;
@@ -629,7 +634,52 @@ const firstLevel = governed
 if (firstLevel > 0) view.setQuality?.(firstLevel);
 if (qualities[firstLevel]?.rough) slowDevice();
 setLifeLow(qualities[firstLevel]?.rough === true);
-const governor = governed ? createGovernor(levelCount, firstLevel, (i) => qualities[i]?.rough === true) : null;
+const roughLevel = (i: number): boolean => qualities[i]?.rough === true;
+let governor = governed ? createGovernor(levelCount, firstLevel, roughLevel) : null;
+
+// Graphics in the menu's Settings (src/ui/menu.ts): Auto is the governor as above; the others hold one of
+// the levels (Low the first rough one, with the life cut down; Balanced the half-resolution ink; Sharp
+// the sharpest) and the governor stands aside. A ?quality= in the address still wins for that visit.
+const GRAPHICS_KEY = 'lc:graphics';
+function graphicsLevel(g: Graphics): number | null {
+  if (g === 'auto' || levelCount < 2) return null;
+  if (g === 'sharp') return 0;
+  const at = g === 'low' ? qualities.findIndex((q) => q.rough) : qualities.findIndex((q) => q.halfInk && !q.rough);
+  return at >= 0 ? at : g === 'low' ? levelCount - 1 : null;
+}
+function holdLevel(level: number): void {
+  view.setQuality?.(level);
+  setLifeLow(roughLevel(level));
+}
+let graphicsChoice: Graphics = ((): Graphics => {
+  const saved = storage()?.getItem(GRAPHICS_KEY);
+  return GRAPHICS.includes(saved as Graphics) ? (saved as Graphics) : 'auto';
+})();
+function chooseGraphics(g: Graphics): void {
+  graphicsChoice = g;
+  try {
+    storage()?.setItem(GRAPHICS_KEY, g);
+  } catch {
+    // No storage: the choice lasts until the page closes.
+  }
+  track('graphics_chosen', { graphics: g });
+  const level = graphicsLevel(g);
+  if (level !== null) {
+    governor = null;
+    holdLevel(level);
+    return;
+  }
+  // Back to Auto: the governor starts from where the picture is now, and finds its way from there.
+  const now = view.quality?.().level ?? 0;
+  governor = levelCount > 1 && !automated ? createGovernor(levelCount, now, roughLevel) : null;
+}
+{
+  const held = qualityParam === null ? graphicsLevel(graphicsChoice) : null;
+  if (held !== null) {
+    governor = null;
+    holdLevel(held);
+  }
+}
 let lastPose = '';
 
 // ── the frame loop ───────────────────────────────────────────────────────
