@@ -244,6 +244,43 @@ describe('touch', () => {
     expect(tilted).toBeLessThan(-20);
   });
 
+  test('a quick drag flings at the speed of its last moments; one that stopped first does not', () => {
+    const flings: [number, number, number, boolean][] = [];
+    const gf = createGestures({ ...sink, fling: (vx, vy, a, turned) => flings.push([r(vx), r(vy), r(a), turned]) }, scheduler);
+    gf.down(finger(1, 100, 100));
+    for (let i = 1; i <= 6; i++) {
+      wait(16);
+      gf.move(finger(1, 100 + 32 * i, 100));
+    }
+    gf.up(finger(1, 292, 100));
+    gf.down(finger(1, 100, 100));
+    for (let i = 1; i <= 6; i++) {
+      wait(16);
+      gf.move(finger(1, 100 + 32 * i, 100));
+    }
+    wait(INPUT.flingStillMs + 50); // held still before lifting
+    gf.up(finger(1, 292, 100));
+    expect(flings).toEqual([
+      [2, 0, 0, false],
+      [0, 0, 0, false],
+    ]);
+  });
+
+  test('a twist says it turned when it ends, so the view may settle straight', () => {
+    const flings: boolean[] = [];
+    const gf = createGestures({ ...sink, rotate: () => {}, fling: (_vx, _vy, _a, turned) => flings.push(turned) }, scheduler);
+    gf.down(finger(1, 100, 200));
+    gf.down(finger(2, 200, 200));
+    for (let deg = 5; deg <= 40; deg += 5) {
+      const a = (deg * Math.PI) / 180;
+      gf.move(finger(1, 150 - 50 * Math.cos(a), 200 - 50 * Math.sin(a)));
+      gf.move(finger(2, 150 + 50 * Math.cos(a), 200 + 50 * Math.sin(a)));
+    }
+    gf.up(finger(1, 0, 0));
+    gf.up(finger(2, 0, 0));
+    expect(flings).toEqual([true]);
+  });
+
   test('a second finger cancels the tap and the long press', () => {
     g.down(finger(1, 100, 100));
     wait(100);

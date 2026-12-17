@@ -705,9 +705,14 @@ export function createInterface(host: InterfaceHost): Interface {
   const undoButton = iconButton('undo', t('Undo'), { class: 'lc-round', title: t('Undo (⌘Z)'), attrs: { 'data-ui': 'undo' } });
   const redoButton = iconButton('redo', t('Redo'), { class: 'lc-round', title: t('Redo (⇧⌘Z)'), attrs: { 'data-ui': 'redo' } });
   // A phone starts with the least: the menu, and one button for the time, season and weather, which opens
-  // to the three of them. Undo and redo come when there is something to undo or redo (ui.css, .lc-phone).
+  // to the three of them. Undo and redo come when there is something to undo or redo, and on a phone they
+  // stand just over the tray, at the left, where a thumb reaches (ui.css, .lc-phone, .lc-undo-dock).
   const skyButton = iconButton('time-run', t('Time, season and weather'), { class: 'lc-round lc-sky', attrs: { 'data-ui': 'sky', 'aria-expanded': 'false' } });
+  // Back to a straight view (touch): shown while the town is turned off a straight view or tilted; its needle
+  // leans as the town does. A tap glides there, keeping where the view is and how near.
+  const straightButton = iconButton('compass', t('Straight view'), { class: 'lc-round lc-straight', attrs: { 'data-ui': 'straight', hidden: '' } });
   const corner = el('div', { class: 'lc-card lc-corner lc-corner-right' }, [
+    straightButton,
     fly.button,
     timeButton,
     ...(host.seasons ? [seasonButton, weatherButton] : []),
@@ -724,7 +729,14 @@ export function createInterface(host: InterfaceHost): Interface {
   };
   skyButton.addEventListener('click', () => openSky(!corner.classList.contains('lc-sky-open')));
   const phones = window.matchMedia(PHONE_QUERY);
-  const fitPhone = (): void => void root.classList.toggle('lc-phone', phones.matches);
+  const undoDock = el('div', { class: 'lc-card lc-undo-dock', attrs: { 'data-ui': 'undo-dock' } });
+  tray.el.append(undoDock);
+  tray.avoid(undoDock);
+  const fitPhone = (): void => {
+    root.classList.toggle('lc-phone', phones.matches);
+    if (phones.matches) undoDock.append(undoButton, redoButton);
+    else skyButton.before(undoButton, redoButton);
+  };
   fitPhone();
   phones.addEventListener('change', fitPhone);
   root.append(
@@ -1350,6 +1362,7 @@ export function createInterface(host: InterfaceHost): Interface {
   };
   const onCanvasDown = (e: PointerEvent): void => {
     recentre = null;
+    glide = null;
     dismissing = closePopups();
     copying = e.altKey && e.pointerType === 'mouse' && e.button === 0;
     lastUse.shift = e.shiftKey;
@@ -1416,6 +1429,10 @@ export function createInterface(host: InterfaceHost): Interface {
     orbit(dx, dy) {
       recentre = null;
       view.orbit(-dx * INPUT.orbitYaw, dy * INPUT.orbitPitch);
+    },
+    fling(vx, vy, turn, turned) {
+      glide = vx !== 0 || vy !== 0 || turn !== 0 ? { vx, vy, turn, snap: turned, at: performance.now() } : null;
+      if (!glide && turned) settleStraight(true);
     },
     rotate(degrees) {
       recentre = null;
@@ -1537,6 +1554,59 @@ export function createInterface(host: InterfaceHost): Interface {
     const yaw = from.yaw + ((((home.yaw - from.yaw + 180) % 360) + 360) % 360) - 180;
     recentre = { from, to: { ...home, yaw }, t: 0, at: performance.now() };
   };
+  // ── momentum and the straight view (touch) ─────────────────────────────
+  /** A flick's glide: speeds in pixels and degrees per millisecond; `snap`: it turned the town, so it may end on a straight view. */
+  let glide: { vx: number; vy: number; turn: number; snap: boolean; at: number } | null = null;
+  /** The straight view nearest a yaw: the opening view's, turned by whole quarter turns. */
+  const straightYaw = (yaw: number): number => {
+    const home = host.homeCamera?.()?.yaw ?? 45;
+    return home + Math.round((yaw - home) / 90) * 90;
+  };
+  /** Glides to the nearest straight view; `nearOnly`: only if it is within INPUT.straightSnap, and the tilt stays. */
+  const settleStraight = (nearOnly: boolean): void => {
+    const cam = view.getCamera();
+    const yaw = straightYaw(cam.yaw);
+    if (nearOnly && (Math.abs(yaw - cam.yaw) > INPUT.straightSnap || Math.abs(yaw - cam.yaw) < 0.01)) return;
+    startRecentre({ ...cam, yaw, pitch: nearOnly ? cam.pitch : (host.homeCamera?.()?.pitch ?? cam.pitch) });
+  };
+  const stepGlide = (): void => {
+    if (!glide) return;
+    const now = performance.now();
+    const dt = Math.min(50, now - glide.at);
+    glide.at = now;
+    // The speed falls away exponentially: over dt it covers v · τ · (1 − k).
+    const tau = INPUT.flingGlide * 1000;
+    const k = Math.exp(-dt / tau);
+    const along = tau * (1 - k);
+    if (glide.vx !== 0 || glide.vy !== 0) view.pan(glide.vx * along, glide.vy * along);
+    if (glide.turn !== 0) view.orbit(TWIST_YAW * glide.turn * along, 0);
+    glide.vx *= k;
+    glide.vy *= k;
+    glide.turn *= k;
+    if (Math.hypot(glide.vx, glide.vy) < 0.01 && Math.abs(glide.turn) < 0.002) {
+      const snap = glide.snap;
+      glide = null;
+      if (snap) settleStraight(true);
+    }
+  };
+  let straightShown = false;
+  const showStraight = (): void => {
+    const home = host.homeCamera?.();
+    if (!home || !isCoarsePointer()) return;
+    const cam = view.getCamera();
+    const lean = cam.yaw - straightYaw(cam.yaw);
+    const show = Math.abs(lean) > 1 || Math.abs(cam.pitch - home.pitch) > 1;
+    if (show !== straightShown) {
+      straightShown = show;
+      straightButton.hidden = !show;
+    }
+    if (show) straightButton.style.setProperty('--lc-lean', `${lean.toFixed(1)}deg`);
+  };
+  straightButton.addEventListener('click', () => {
+    glide = null;
+    settleStraight(false);
+  });
+
   const stepRecentre = (): void => {
     if (!recentre) return;
     const now = performance.now();
@@ -1965,7 +2035,9 @@ export function createInterface(host: InterfaceHost): Interface {
       ghostPace.frame(updateGhost);
     },
     frame() {
+      stepGlide();
       stepRecentre();
+      showStraight();
       for (const s of sliders) s.refresh();
       flushStroke();
       // One heavy job per frame: a frame that carried a whole-town dressing leaves growth's edit for the

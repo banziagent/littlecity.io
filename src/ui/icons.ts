@@ -364,6 +364,7 @@ const DRAWINGS: Record<string, string> = {
   // ── top bar ──────────────────────────────────────────────────────────
   menu: `<path stroke-width="3" d="M10 15 Q24 13.2 38 15.4 M10 24.6 Q24 23.2 38 24 M10 33 Q24 34.6 38 33.2"/>`,
   undo: `<path stroke-width="2.6" d="M17.4 13.4 L8.8 21 L17.8 28.4"/><path stroke-width="2.6" d="M9.6 21 L28 20.8 Q38.6 21.4 38.6 29.6 Q38.4 37.2 29 37.2 L21.6 37.2"/>`,
+  compass: `<circle cx="24" cy="24" r="15.6" stroke-width="2.4" fill="${C.white}"/><path stroke-width="2" d="M24 10.6 L29.2 24 L18.8 24 Z" fill="${C.red}"/><path stroke-width="2" d="M24 37.4 L29.2 24 L18.8 24 Z" fill="${C.white}"/>`,
   redo: `<path stroke-width="2.6" d="M30.6 13.4 L39.2 21 L30.2 28.4"/><path stroke-width="2.6" d="M38.4 21 L20 20.8 Q9.4 21.4 9.4 29.6 Q9.6 37.2 19 37.2 L26.4 37.2"/>`,
   // Fly mode: a pair of wings, spread, three feathers each.
   wings:

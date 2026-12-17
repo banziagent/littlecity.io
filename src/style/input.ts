@@ -18,6 +18,17 @@ export const INPUT = defineStyle(
     twoFingerSlop: 8,
     /** Touch: two fingers twist this many degrees before the town starts turning with them. */
     twistStart: 15,
+    /** Touch fling: the speed of a drag is read over its last this many milliseconds… */
+    flingWindowMs: 90,
+    /** …and is nothing if the finger had stopped this long before it lifted. */
+    flingStillMs: 60,
+    /** Slower than this (pixels per millisecond, degrees per millisecond for a twist) is no fling. */
+    flingMinSpeed: 0.25,
+    flingMinTurn: 0.03,
+    /** Seconds for a fling's speed to fall to about a third (larger glides further). */
+    flingGlide: 0.42,
+    /** Touch: a twist that ends this close (degrees) to a straight view settles on it. */
+    straightSnap: 10,
     /** Fences and walls: the outer part of a top face, on each side, that means "this edge". */
     edgeStrip: 0.25,
     /** Degrees of orbit per pixel dragged. */
@@ -40,6 +51,12 @@ export const INPUT = defineStyle(
     pressRingMs: [0, 400, 10],
     twoFingerSlop: [2, 30, 1],
     twistStart: [0, 45, 1],
+    flingWindowMs: [30, 200, 5],
+    flingStillMs: [20, 200, 5],
+    flingMinSpeed: [0.05, 1.5, 0.05],
+    flingMinTurn: [0.005, 0.2, 0.005],
+    flingGlide: [0.1, 1.2, 0.02],
+    straightSnap: [0, 30, 1],
     edgeStrip: [0.05, 0.45, 0.01],
     orbitYaw: [0.1, 1, 0.05],
     orbitPitch: [0.1, 1, 0.05],

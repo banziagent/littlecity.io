@@ -1698,10 +1698,28 @@
 .lc-sky { display: none; }
 .lc-phone .lc-sky { display: flex; }
 .lc-phone .lc-corner-right:not(.lc-sky-open) > :is([data-ui='time'], [data-ui='season'], [data-ui='weather']) { display: none; }
-/* Nothing to undo or redo: nothing there. */
-.lc-phone .lc-corner-right > :is([data-ui='undo'], [data-ui='redo']):disabled { display: none; }
+/* Undo and redo stand just over the tray at the left, in reach of a thumb (interface.ts moves them there);
+   nothing to undo or redo: nothing there. Over the welcome card when it is up. */
+.lc-undo-dock { display: none; }
+.lc-phone .lc-undo-dock {
+  position: absolute;
+  left: 12px;
+  bottom: calc(100% + 6px);
+  display: flex;
+  gap: 1px;
+  padding: 2px 3px;
+}
+.lc-phone .lc-undo-dock > :disabled { display: none; }
+.lc-phone .lc-undo-dock:not(:has(> :enabled)) { display: none; }
+.lc-phone .lc-tray:has(.lc-welcome-mini) .lc-undo-dock { bottom: calc(100% + 72px); }
+.lc-phone .lc-tray:has(.lc-welcome-mini):has(.lc-stepper:not([hidden])) .lc-undo-dock { bottom: calc(100% + 130px); }
 /* Open, the three take the room. */
-.lc-phone .lc-sky-open > :is([data-ui='undo'], [data-ui='redo'], [data-ui='fly']) { display: none; }
+.lc-phone .lc-sky-open > :is([data-ui='fly'], [data-ui='straight']) { display: none; }
+/* The straight view button's needle leans as the town does (interface.ts sets --lc-lean). */
+.lc-straight .lc-btn-icon {
+  rotate: var(--lc-lean, 0deg);
+  transition: rotate 120ms ease-out;
+}
 .lc-phone .lc-sky-open > .lc-sky .lc-btn-icon { width: 18px; height: 18px; opacity: 0.7; }
 /* The guide is in the menu. */
 .lc-phone .lc-corner-guide { display: none; }

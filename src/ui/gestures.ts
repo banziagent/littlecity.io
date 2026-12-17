@@ -52,6 +52,13 @@ export interface GestureSink {
   /** Dragged by this many pixels: turn the camera. */
   orbit(dx: number, dy: number): void;
   /**
+   * A touch drag ended while still moving: the picture slides on at `vx`, `vy` pixels and turns on at
+   * `turn` degrees per millisecond, slowing to a stop (the receiver runs the glide). `turned`: the gesture
+   * turned the town at all (so it may settle on a straight view). Called at the end of every touch drag
+   * that panned or turned, with zeros when the fingers had stopped.
+   */
+  fling?(vx: number, vy: number, turn: number, turned: boolean): void;
+  /**
    * Two fingers twisted by this many degrees, clockwise on the screen positive: turn the town with them.
    * Without it a twist does nothing.
    */
@@ -117,6 +124,11 @@ export interface Gestures {
   reset(): void;
 }
 
+/** A fling reads its speed over at least this many milliseconds, and is never faster than these (px/ms, deg/ms). */
+const FLING_SPAN_MS = 12;
+const FLING_MAX_SPEED = 5;
+const FLING_MAX_TURN = 0.6;
+
 type MouseMode = 'idle' | 'press' | 'orbit' | 'pan' | 'run';
 /** two: two fingers down, not yet moved enough to say what they mean; pinch: pan, zoom and turn; tilt: up or down together. */
 type TouchMode = 'idle' | 'press' | 'pan' | 'two' | 'pinch' | 'tilt' | 'spent' | 'run';
@@ -136,11 +148,46 @@ export function createGestures(sink: GestureSink, scheduler: Scheduler = realTim
   let touch: TouchMode = 'idle';
   const fingers = new Map<number, Finger>();
   let pressTimer: unknown = null;
+  /** When the one finger went down: a pan's fling counts from there (the slop it moved through included). */
+  let pressAt = 0;
   let lastCx = 0, lastCy = 0, lastSpread = 0, lastAngle = 0;
   /** Two fingers: where they started (to choose pinch or tilt), and how far they have twisted (before the turn starts). */
   let twoStart: { cx: number; cy: number; spread: number; angle: number; a: Finger; b: Finger } | null = null;
   let twisted = 0;
   let turning = false;
+  /** Recent movement of the picture by touch, for the fling: where the pan and the turn had got to, when. */
+  let trail: { t: number; x: number; y: number; a: number }[] = [];
+  let trailX = 0, trailY = 0, trailA = 0;
+  const track = (t: number, dx: number, dy: number, da: number): void => {
+    trailX += dx;
+    trailY += dy;
+    trailA += da;
+    trail.push({ t, x: trailX, y: trailY, a: trailA });
+    while (trail.length > 2 && t - trail[0]!.t > INPUT.flingWindowMs) trail.shift();
+  };
+  const startTrail = (t: number): void => {
+    trail = [{ t, x: 0, y: 0, a: 0 }];
+    trailX = trailY = trailA = 0;
+  };
+  /** The drag ended at time t: fling with the speed of its last moments (none if the fingers had stopped). */
+  const fling = (t: number): void => {
+    const last = trail.at(-1), first = trail[0];
+    let vx = 0, vy = 0, va = 0;
+    // Too short a span to read a speed from (events bunched together) is no fling.
+    if (last && first && last.t - first.t >= FLING_SPAN_MS && t - last.t <= INPUT.flingStillMs) {
+      const dt = last.t - first.t;
+      vx = (last.x - first.x) / dt;
+      vy = (last.y - first.y) / dt;
+      va = (last.a - first.a) / dt;
+      const speed = Math.hypot(vx, vy);
+      if (speed < INPUT.flingMinSpeed) vx = vy = 0;
+      else if (speed > FLING_MAX_SPEED) [vx, vy] = [(vx / speed) * FLING_MAX_SPEED, (vy / speed) * FLING_MAX_SPEED];
+      if (Math.abs(va) < INPUT.flingMinTurn) va = 0;
+      va = Math.max(-FLING_MAX_TURN, Math.min(FLING_MAX_TURN, va));
+    }
+    sink.fling?.(vx, vy, va, turning);
+    trail = [];
+  };
 
   const setDragging = (on: boolean): void => sink.dragging?.(on);
 
@@ -195,6 +242,7 @@ export function createGestures(sink: GestureSink, scheduler: Scheduler = realTim
       touch = 'press';
       startX = lastX = p.x;
       startY = lastY = p.y;
+      pressAt = p.t;
       cancelPress();
       pressTimer = scheduler.set(() => {
         pressTimer = null;
@@ -216,6 +264,7 @@ export function createGestures(sink: GestureSink, scheduler: Scheduler = realTim
       twoStart = g;
       twisted = 0;
       turning = false;
+      startTrail(p.t);
       lastCx = g.cx;
       lastCy = g.cy;
       lastSpread = g.spread;
@@ -249,10 +298,13 @@ export function createGestures(sink: GestureSink, scheduler: Scheduler = realTim
       touch = 'pan';
       lastX = startX;
       lastY = startY;
+      turning = false;
+      startTrail(pressAt);
       setDragging(true);
     }
     if (touch === 'pan') {
       sink.pan(p.x - lastX, p.y - lastY);
+      track(p.t, p.x - lastX, p.y - lastY, 0);
       lastX = p.x;
       lastY = p.y;
       return;
@@ -268,10 +320,12 @@ export function createGestures(sink: GestureSink, scheduler: Scheduler = realTim
       if (g.cy !== lastCy) sink.orbit(0, g.cy - lastCy);
     } else {
       if (g.cx !== lastCx || g.cy !== lastCy) sink.pan(g.cx - lastCx, g.cy - lastCy);
+      let turned = 0;
       if (lastSpread > 0 && g.spread > 0 && g.spread !== lastSpread) sink.zoom(g.spread / lastSpread, g.cx, g.cy);
       const turn = turnBetween(lastAngle, g.angle);
       if (turning) {
         if (turn !== 0) sink.rotate?.(turn);
+        turned = turn;
       } else {
         twisted += turn;
         if (Math.abs(twisted) >= INPUT.twistStart) {
@@ -279,8 +333,10 @@ export function createGestures(sink: GestureSink, scheduler: Scheduler = realTim
           // From the threshold on, the town turns with the fingers: the first degrees are not caught up.
           const beyond = twisted - Math.sign(twisted) * INPUT.twistStart;
           if (beyond !== 0) sink.rotate?.(beyond);
+          turned = beyond;
         }
       }
+      track(p.t, g.cx - lastCx, g.cy - lastCy, turned);
     }
     lastCx = g.cx;
     lastCy = g.cy;
@@ -300,6 +356,10 @@ export function createGestures(sink: GestureSink, scheduler: Scheduler = realTim
     }
     if (touch === 'run') sink.runEnd();
     if (touchDragging()) setDragging(false);
+    if (touch === 'pan' || touch === 'pinch') {
+      if (cancelled) trail = [];
+      fling(p.t);
+    }
     // After a two-finger gesture the finger that stays down does nothing: no sudden orbit.
     touch = fingers.size === 0 ? 'idle' : 'spent';
   };
