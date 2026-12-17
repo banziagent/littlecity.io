@@ -1432,7 +1432,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         // Grounding: pencil brackets on the corners of the footprint, on the surface under the piece, and a
         // dashed plumb line from the piece down to it when it is up in the air (more than half a storey).
         const b = new MeshBuilder({ ink: 'ghost' });
-        const LIFT = 0.02, DASH = 0.12, GAP = 0.12, POST = 0.01, ARM = 0.22, STROKE = 0.008;
+        const LIFT = 0.012, DASH = 0.16, GAP = 0.12, POST = 0.012, ARM = 0.2, STROKE = 0.01;
         const bar = (ax: number, az: number, bx: number, bz: number, y: number): void =>
           void b.box([Math.min(ax, bx) - STROKE, y + 0.004, Math.min(az, bz) - STROKE], [Math.max(ax, bx) + STROKE, y + LIFT, Math.max(az, bz) + STROKE]);
         for (const m of ghost.ground) {

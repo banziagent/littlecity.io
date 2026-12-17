@@ -74,7 +74,7 @@ export function groundUnder(world: World, terrain: Terrain, x: number, z: number
 
 /** At most this many footprints (a big square of floor is all one footprint per column anyway). */
 const MAX_MARKS = 256;
-/** How far a footprint is drawn in from the cell's sides (just out past them, so the brackets sit close round the tile), and half an edge piece's width. */
+/** How far a footprint is drawn in from the cell's sides (out past them: a hairline gap round the foot of the piece), and half an edge piece's width. */
 const INSET = -0.05, EDGE_HALF = 0.2;
 
 /** The footprint of one cell, or of an edge piece on its E or S side. */
