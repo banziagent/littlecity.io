@@ -499,6 +499,35 @@
 .lc-menu-volume-off {
   opacity: 0.5;
 }
+/* The Sounds row's speaker: the sound switch. It stays clear to see (and to press) while the rest of the row is greyed. */
+.lc-menu-mute {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin: 0 -4px 0 -5px;
+  padding: 0;
+  border-radius: 9px;
+}
+.lc-menu-mute:hover {
+  background: var(--lc-soft);
+}
+.lc-menu-mute .lc-btn-icon {
+  width: 25px;
+  height: 25px;
+}
+.lc-menu-volume-off:has(.lc-menu-mute) {
+  opacity: 1;
+}
+.lc-menu-volume-off:has(.lc-menu-mute) > :not(.lc-menu-mute) {
+  opacity: 0.5;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .lc-menu-mute {
+    width: 44px;
+    height: 44px;
+    margin: 0 -9px 0 -10px;
+  }
+}
 .lc-menu-rule {
   height: 0;
   margin: 4px 8px;

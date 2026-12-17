@@ -327,25 +327,30 @@ export function createMenu(actions: MenuActions): Menu {
 
   /** Settings, second screen: graphics, sound, the town's switches, and the language. */
   const showSettings = (): void => {
+    // Sound on or off and how loud the sounds are, in one row (ben, 2026-12-17): the speaker before "Sounds"
+    // is the switch (it silences the music too, as it always did), the slider after it the level.
+    const soundLabel = (on: boolean): string => (on ? t('Sound: on') : t('Sound: off'));
     const showSound = (on: boolean): void => {
       setIcon(sound, on ? 'sound-on' : 'sound-off');
-      sound.querySelector('.lc-btn-label')!.textContent = on ? t('Sound: on') : t('Sound: off');
-      sound.setAttribute('aria-label', on ? t('Sound: on') : t('Sound: off'));
+      sound.setAttribute('aria-label', soundLabel(on));
+      sound.setAttribute('aria-pressed', String(!on));
+      sound.title = soundLabel(on);
       sounds?.classList.toggle('lc-menu-volume-off', !on);
       music?.classList.toggle('lc-menu-volume-off', !on);
     };
     const soundOn = actions.sound();
-    const sound = item(
-      'sound',
-      soundOn ? 'sound-on' : 'sound-off',
-      soundOn ? t('Sound: on') : t('Sound: off'),
-      () => {
-        const next = !actions.sound();
-        actions.setSound(next);
-        showSound(next);
+    const sound = iconButton(soundOn ? 'sound-on' : 'sound-off', soundLabel(soundOn), {
+      class: 'lc-menu-mute',
+      attrs: { 'data-menu': 'sound', 'aria-pressed': String(!soundOn), title: soundLabel(soundOn) },
+      on: {
+        click: () => {
+          actions.tried?.('sound');
+          const next = !actions.sound();
+          actions.setSound(next);
+          showSound(next);
+        },
       },
-      true,
-    );
+    });
     // Moving either slider up turns sound on: nobody sets a level for something that is off.
     const louder = (set: (v: number) => void) => (v: number) => {
       set(v);
@@ -355,8 +360,18 @@ export function createMenu(actions: MenuActions): Menu {
       }
     };
     const music = actions.musicVolume && actions.setMusicVolume ? volume('music', 'music', t('Music'), actions.musicVolume(), louder(actions.setMusicVolume)) : null;
-    const sounds = actions.soundVolume && actions.setSoundVolume ? volume('sound', 'volume', t('Sounds'), actions.soundVolume(), louder(actions.setSoundVolume)) : null;
-    sounds?.classList.toggle('lc-menu-volume-off', !soundOn);
+    const sounds: HTMLElement =
+      actions.soundVolume && actions.setSoundVolume
+        ? (() => {
+            const setSounds = louder(actions.setSoundVolume);
+            const range = el('input', {
+              attrs: { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round(actions.soundVolume() * 100)), 'aria-label': t('Sounds volume'), 'data-ui': 'volume-sound' },
+            });
+            range.addEventListener('input', () => setSounds(Number(range.value) / 100));
+            return el('div', { class: 'lc-menu-volume' }, [sound, el('span', { class: 'lc-menu-volume-label', text: t('Sounds') }), range]);
+          })()
+        : el('div', { class: 'lc-menu-volume' }, [sound, el('span', { class: 'lc-menu-volume-label', text: t('Sounds') })]);
+    sounds.classList.toggle('lc-menu-volume-off', !soundOn);
     music?.classList.toggle('lc-menu-volume-off', !soundOn);
     const rebuild =
       actions.rebuild && actions.setRebuild ? toggle('rebuild', 'mend', (on) => (on ? t('Rebuild: on') : t('Rebuild: off')), actions.rebuild, actions.setRebuild) : null;
@@ -373,7 +388,6 @@ export function createMenu(actions: MenuActions): Menu {
           ...(actions.graphics ? [...graphicsRow(actions.graphics), el('div', { class: 'lc-menu-rule' })] : []),
           section(t('Sound')),
           music,
-          sound,
           sounds,
           ...(town.length > 0 ? [el('div', { class: 'lc-menu-rule' }), section(t('Town')), ...town] : []),
           ...(actions.language ? [el('div', { class: 'lc-menu-rule' }), item('language', 'language', t('Language'), showLanguages, true)] : []),
