@@ -99,10 +99,17 @@
   width: 60%;
   height: 60%;
 }
-/* A narrow phone whose right-hand buttons have grown (undo and redo there, or the sky opened to its three):
-   they would reach the middle, so the button stands beside the menu instead. */
+/* A narrow phone whose right-hand buttons have grown (the sky opened to its three): they would reach the
+   middle, so the button stands beside the menu instead. (Undo and redo are over the tray on a phone.) */
 @media (max-width: 430px) {
-  .lc-phone:has(.lc-corner-right > :is([data-ui='undo'], [data-ui='redo']):not(:disabled), .lc-corner-right.lc-sky-open) .lc-forum-pill {
+  .lc-phone:has(.lc-corner-right.lc-sky-open) .lc-forum-pill {
+    left: calc(68px + env(safe-area-inset-left));
+    transform: none;
+  }
+}
+/* The straight view button makes three on the right: on the narrowest phones they reach the middle too. */
+@media (max-width: 379.98px) {
+  .lc-phone:has(.lc-corner-right > [data-ui='straight']:not([hidden])) .lc-forum-pill {
     left: calc(68px + env(safe-area-inset-left));
     transform: none;
   }

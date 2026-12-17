@@ -390,14 +390,15 @@ targets `(x, 0, z)`.
 
 | Action | Mouse / trackpad | Touch |
 |---|---|---|
-| Use the selected tool | click (press and release within 5 px) | tap (within 10 px, 250 ms) |
-| Erase | right click, or Erase tool | long press 450 ms, or Erase tool |
-| Orbit | left drag | one-finger drag |
-| Pan | right drag | two-finger drag |
+| Use the selected tool | click (press and release within 5 px) | tap (within 10 px, lifted before the long press) |
+| Erase | right click, or Erase tool | long press 450 ms (a ring fills under the finger), or Erase tool |
+| Orbit | left drag | two-finger twist turns; two fingers side by side, up or down together, tilt |
+| Pan | right drag | one-finger drag, or two fingers moving; a flick glides on |
 | Zoom | scroll or pinch | pinch |
 | Paint a run (floors, fences, walls, marble) | Shift + drag | not in v1 |
 | Set the held piece's length (see "Held length") | scroll over the island, or the − / + stepper | the − / + stepper |
-| Undo / redo | ⌘Z / ⇧⌘Z or buttons | buttons |
+| Undo / redo | ⌘Z / ⇧⌘Z or buttons | buttons (on a phone, just over the tray at the left) |
+| Back to a straight view | Escape (the whole island) | the compass button, shown while the town is turned or tilted; a twist that ends near a straight view settles on it |
 | Pick tool | keys 1–9, 0 | tap tray |
 | Fly (see "Fly mode") | F or the wings button | the wings button |
 | Close what is open; with nothing open, back to the whole island | Escape | — |

@@ -1,8 +1,8 @@
 // The tutorial hand (Derek, 2026-11-26; 39% of players never placed a piece): once the town that greets a
 // new player has finished growing, a small hand-drawn hand bounces over an empty spot by the town, "tap to
-// place" (touch) or "left click to place" (mouse). When a piece is down it moves on: to the undo button,
-// "tap to undo" (touch), or to the piece, "right click to remove" (a right click with a piece in hand
-// removes what is under it; Ctrl/⌘Z is undo). Then never again. The rules are src/ui/tutorial-state.ts.
+// place" (touch) or "left click to place" (mouse). When a piece is down it moves on to the piece: "hold to
+// remove" (touch: a long press with a piece in hand removes what is under it) or "right click to remove"
+// (mouse; Ctrl/⌘Z is undo). Then never again. The rules are src/ui/tutorial-state.ts.
 //
 // Small and out of the way: no dark overlay, it takes no clicks, and it hides while the town grows, while
 // a menu, the almanac, a slider or My towns is open, while flying, and while nothing placeable is in hand.
@@ -35,14 +35,12 @@ export interface TutorialHost {
   free(): boolean;
   /** What is in hand places a piece. */
   canPlace(): boolean;
-  /** Something is in hand, so a right click removes. */
+  /** Something is in hand, so a right click or a long press removes. */
   canRemove(): boolean;
   /** An empty spot by the town to point at (it is on screen and a click there would place), or null. */
   spot(): Vec3 | null;
   /** The spot pointed at is still empty and in view. */
   stillGood(at: Vec3): boolean;
-  /** The undo button, if it is on screen and can be pressed. */
-  undoButton(): HTMLElement | null;
   /** The player uses touch. */
   touch(): boolean;
 }
@@ -149,16 +147,11 @@ export function createTutorial(host: TutorialHost): Tutorial {
       const [x, y] = host.view.worldToScreen(spot);
       return { x, y, up: false, text: touch ? t('tap to place') : t('left click to place') };
     }
-    if (touch) {
-      const button = host.undoButton();
-      if (!button) return null;
-      const r = button.getBoundingClientRect();
-      if (r.width === 0) return null;
-      return { x: r.left + r.width / 2, y: r.bottom + 2, up: true, text: t('tap to undo') };
-    }
+    // A long press removes on touch as a right click does with the mouse: it is the gesture nothing else
+    // shows (the undo button says what it is), so the hand teaches it.
     if (!piece || !host.canRemove()) return null;
     const [x, y] = host.view.worldToScreen(piece);
-    return { x, y, up: false, text: t('right click to remove') };
+    return { x, y, up: false, text: touch ? t('hold to remove') : t('right click to remove') };
   };
 
   return {

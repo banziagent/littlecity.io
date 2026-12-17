@@ -11,8 +11,11 @@ import { el } from './dom';
 
 export interface Feedback {
   readonly el: HTMLElement;
-  /** A short message at the top that fades by itself. Saying the same thing twice in a row shows it once. */
-  toast(text: string): void;
+  /**
+   * A short message at the top that fades by itself. Saying the same thing twice in a row shows it once.
+   * `long`: it stays a while (a tip with a few things to read).
+   */
+  toast(text: string, long?: boolean): void;
   /** A message with buttons that stays until one is pressed. Returns the function that removes it. */
   banner(text: string, buttons: { label: string; primary?: boolean; run(): void }[]): () => void;
   /** A link to copy by hand, for when the clipboard is not allowed. */
@@ -30,10 +33,10 @@ export function createFeedback(layer: HTMLElement): Feedback {
 
   return {
     el: toasts,
-    toast(line) {
+    toast(line, long = false) {
       const text = say(line);
       if (lastToast?.isConnected && lastToast.textContent === text) lastToast.remove();
-      const node = el('div', { class: 'lc-card lc-toast', text, attrs: { 'data-ui': 'toast' } });
+      const node = el('div', { class: `lc-card lc-toast${long ? ' lc-toast-long' : ''}`, text, attrs: { 'data-ui': 'toast' } });
       node.addEventListener('animationend', () => node.remove());
       lastToast = node;
       toasts.append(node);

@@ -288,6 +288,12 @@ const REBUILD_KEY = 'little-city.rebuild';
 const RAIDERS_KEY = 'little-city.raiders';
 const LAND_HINT_KEY = 'little-city.land-hint';
 const LENGTH_HINT_KEY = 'little-city.length-hint';
+/** The touch gestures note (one finger moves, pinch zooms, twist turns) has been shown: once per player. */
+const TOUCH_TIPS_KEY = 'little-city.touch-tips';
+/** Seconds of quiet (nothing open, no tutorial step, no town growing) before the touch gestures note comes. */
+const TOUCH_TIPS_QUIET = 2;
+/** Degrees of camera yaw per degree two fingers twist, so the town turns the way the fingers do. */
+const TWIST_YAW = 1;
 /** How many times the length note is shown before it is taken as read (it also stops once a length has been changed). */
 const LENGTH_HINT_TIMES = 3;
 /** How long the length note stays up, ms. */
@@ -706,9 +712,14 @@ export function createInterface(host: InterfaceHost): Interface {
   const undoButton = iconButton('undo', t('Undo'), { class: 'lc-round', title: t('Undo (⌘Z)'), attrs: { 'data-ui': 'undo' } });
   const redoButton = iconButton('redo', t('Redo'), { class: 'lc-round', title: t('Redo (⇧⌘Z)'), attrs: { 'data-ui': 'redo' } });
   // A phone starts with the least: the menu, and one button for the time, season and weather, which opens
-  // to the three of them. Undo and redo come when there is something to undo or redo (ui.css, .lc-phone).
+  // to the three of them. Undo and redo come when there is something to undo or redo, and on a phone they
+  // stand just over the tray, at the left, where a thumb reaches (ui.css, .lc-phone, .lc-undo-dock).
   const skyButton = iconButton('time-run', t('Time, season and weather'), { class: 'lc-round lc-sky', attrs: { 'data-ui': 'sky', 'aria-expanded': 'false' } });
+  // Back to a straight view (touch): shown while the town is turned off a straight view or tilted; its needle
+  // leans as the town does. A tap glides there, keeping where the view is and how near.
+  const straightButton = iconButton('compass', t('Straight view'), { class: 'lc-round lc-straight', attrs: { 'data-ui': 'straight', hidden: '' } });
   const corner = el('div', { class: 'lc-card lc-corner lc-corner-right' }, [
+    straightButton,
     fly.button,
     timeButton,
     ...(host.seasons ? [seasonButton, weatherButton] : []),
@@ -725,7 +736,14 @@ export function createInterface(host: InterfaceHost): Interface {
   };
   skyButton.addEventListener('click', () => openSky(!corner.classList.contains('lc-sky-open')));
   const phones = window.matchMedia(PHONE_QUERY);
-  const fitPhone = (): void => void root.classList.toggle('lc-phone', phones.matches);
+  const undoDock = el('div', { class: 'lc-card lc-undo-dock', attrs: { 'data-ui': 'undo-dock' } });
+  tray.el.append(undoDock);
+  tray.avoid(undoDock);
+  const fitPhone = (): void => {
+    root.classList.toggle('lc-phone', phones.matches);
+    if (phones.matches) undoDock.append(undoButton, redoButton);
+    else skyButton.before(undoButton, redoButton);
+  };
   fitPhone();
   phones.addEventListener('change', fitPhone);
   root.append(
@@ -1358,6 +1376,7 @@ export function createInterface(host: InterfaceHost): Interface {
   };
   const onCanvasDown = (e: PointerEvent): void => {
     recentre = null;
+    glide = null;
     dismissing = closePopups();
     copying = e.altKey && e.pointerType === 'mouse' && e.button === 0;
     lastUse.shift = e.shiftKey;
@@ -1374,6 +1393,8 @@ export function createInterface(host: InterfaceHost): Interface {
   };
   canvas.addEventListener('pointerdown', onCanvasDown, { capture: true });
 
+  /** The ring that fills under a finger held still (a long press erases). */
+  const pressRing = el('div', { class: 'lc-press-ring', attrs: { 'data-ui': 'press-ring', 'aria-hidden': 'true', hidden: '' } });
   const sink: GestureSink = {
     use(x, y) {
       if (dismissing) return;
@@ -1422,6 +1443,31 @@ export function createInterface(host: InterfaceHost): Interface {
     orbit(dx, dy) {
       recentre = null;
       view.orbit(-dx * INPUT.orbitYaw, dy * INPUT.orbitPitch);
+    },
+    fling(vx, vy, turn, turned) {
+      glide = vx !== 0 || vy !== 0 || turn !== 0 ? { vx, vy, turn, snap: turned, at: performance.now() } : null;
+      if (!glide && turned) settleStraight(true);
+    },
+    rotate(degrees) {
+      recentre = null;
+      view.orbit(TWIST_YAW * degrees, 0);
+    },
+    holding(at) {
+      // Only where a long press would erase: a tool in hand, nothing to close first, no town growing.
+      if (!at || dismissing || copying || growth.active || tray.state.idle || handHeld()) {
+        pressRing.hidden = true;
+        pressRing.classList.remove('lc-press-ring-on');
+        return;
+      }
+      const r = canvas.getBoundingClientRect();
+      pressRing.style.left = `${r.left + at.x}px`;
+      pressRing.style.top = `${r.top + at.y}px`;
+      pressRing.style.setProperty('--lc-ring-delay', `${INPUT.pressRingMs}ms`);
+      pressRing.style.setProperty('--lc-ring-fill', `${Math.max(0, at.ms - INPUT.pressRingMs)}ms`);
+      pressRing.classList.remove('lc-press-ring-on');
+      pressRing.hidden = false;
+      void pressRing.offsetWidth; // restart the fill
+      pressRing.classList.add('lc-press-ring-on');
     },
     pan(dx, dy) {
       recentre = null;
@@ -1508,6 +1554,7 @@ export function createInterface(host: InterfaceHost): Interface {
     },
   };
   const detachPointer = attachPointer(canvas, sink);
+  root.append(pressRing);
 
   // ── back to the whole island (Escape with nothing open) ────────────────
   /** The glide to the view a new island opens on: from, to, and how far along (0 to 1). */
@@ -1521,6 +1568,59 @@ export function createInterface(host: InterfaceHost): Interface {
     const yaw = from.yaw + ((((home.yaw - from.yaw + 180) % 360) + 360) % 360) - 180;
     recentre = { from, to: { ...home, yaw }, t: 0, at: performance.now() };
   };
+  // ── momentum and the straight view (touch) ─────────────────────────────
+  /** A flick's glide: speeds in pixels and degrees per millisecond; `snap`: it turned the town, so it may end on a straight view. */
+  let glide: { vx: number; vy: number; turn: number; snap: boolean; at: number } | null = null;
+  /** The straight view nearest a yaw: the opening view's, turned by whole quarter turns. */
+  const straightYaw = (yaw: number): number => {
+    const home = host.homeCamera?.()?.yaw ?? 45;
+    return home + Math.round((yaw - home) / 90) * 90;
+  };
+  /** Glides to the nearest straight view; `nearOnly`: only if it is within INPUT.straightSnap, and the tilt stays. */
+  const settleStraight = (nearOnly: boolean): void => {
+    const cam = view.getCamera();
+    const yaw = straightYaw(cam.yaw);
+    if (nearOnly && (Math.abs(yaw - cam.yaw) > INPUT.straightSnap || Math.abs(yaw - cam.yaw) < 0.01)) return;
+    startRecentre({ ...cam, yaw, pitch: nearOnly ? cam.pitch : (host.homeCamera?.()?.pitch ?? cam.pitch) });
+  };
+  const stepGlide = (): void => {
+    if (!glide) return;
+    const now = performance.now();
+    const dt = Math.min(50, now - glide.at);
+    glide.at = now;
+    // The speed falls away exponentially: over dt it covers v · τ · (1 − k).
+    const tau = INPUT.flingGlide * 1000;
+    const k = Math.exp(-dt / tau);
+    const along = tau * (1 - k);
+    if (glide.vx !== 0 || glide.vy !== 0) view.pan(glide.vx * along, glide.vy * along);
+    if (glide.turn !== 0) view.orbit(TWIST_YAW * glide.turn * along, 0);
+    glide.vx *= k;
+    glide.vy *= k;
+    glide.turn *= k;
+    if (Math.hypot(glide.vx, glide.vy) < 0.01 && Math.abs(glide.turn) < 0.002) {
+      const snap = glide.snap;
+      glide = null;
+      if (snap) settleStraight(true);
+    }
+  };
+  let straightShown = false;
+  const showStraight = (): void => {
+    const home = host.homeCamera?.();
+    if (!home || !isCoarsePointer()) return;
+    const cam = view.getCamera();
+    const lean = cam.yaw - straightYaw(cam.yaw);
+    const show = Math.abs(lean) > 1 || Math.abs(cam.pitch - home.pitch) > 1;
+    if (show !== straightShown) {
+      straightShown = show;
+      straightButton.hidden = !show;
+    }
+    if (show) straightButton.style.setProperty('--lc-lean', `${lean.toFixed(1)}deg`);
+  };
+  straightButton.addEventListener('click', () => {
+    glide = null;
+    settleStraight(false);
+  });
+
   const stepRecentre = (): void => {
     if (!recentre) return;
     const now = performance.now();
@@ -1777,16 +1877,10 @@ export function createInterface(host: InterfaceHost): Interface {
     }
     return null;
   };
-  const tutorialParam = page.get('tutorial');
-  const automatedPage = (navigator as { webdriver?: boolean }).webdriver === true;
-  const tutorial = createTutorial({
-    view,
-    storage: store,
-    enabled: !scenarioPage && (!automatedPage || tutorialParam === 'on') && tutorialParam !== 'off',
-    forced: tutorialParam === 'on',
-    free: () =>
-      !(host.visiting?.() ?? false) &&
-      !growth.active &&
+  /** Nothing in the way: no town growing, nothing open, not flying, the welcome settled. */
+  const quiet = (): boolean =>
+    !(host.visiting?.() ?? false) &&
+    !growth.active &&
       !welcome.waiting &&
       !fly.active &&
       !menu.isOpen &&
@@ -1795,15 +1889,39 @@ export function createInterface(host: InterfaceHost): Interface {
       !sliders.some((s) => s.isOpen) &&
       !tray.popupOpen &&
       !hand.holding &&
-      !root.classList.contains('lc-flying'),
+      !root.classList.contains('lc-flying');
+  const tutorialParam = page.get('tutorial');
+  const automatedPage = (navigator as { webdriver?: boolean }).webdriver === true;
+  const tutorial = createTutorial({
+    view,
+    storage: store,
+    enabled: !scenarioPage && (!automatedPage || tutorialParam === 'on') && tutorialParam !== 'off',
+    forced: tutorialParam === 'on',
+    free: () => quiet(),
     canPlace: () => !tray.state.idle && !isToolId(tray.state.item) && !isLandTool(tray.state.item),
     canRemove: () => !tray.state.idle,
     spot: findSpot,
     stillGood: (at) => goodSpot(Math.floor(at[0]), Math.floor(at[2])) !== null,
-    undoButton: () => (undoButton.disabled || undoButton.offsetParent === null ? null : undoButton),
     touch: isCoarsePointer,
   });
   root.append(unlockNotes.el, tutorial.el);
+
+  // ── the touch gestures, said once (one finger moves, pinch zooms, twist turns) ─────────────────────
+  // For every touch player, those who knew the old gestures too: once the tutorial is done and all is quiet.
+  let touchTipsDue = true;
+  let touchTipsQuiet = 0;
+  const touchTipsFrame = (dt: number): void => {
+    if (!touchTipsDue) return;
+    if (scenarioPage || automatedPage || !isCoarsePointer() || store?.getItem(TOUCH_TIPS_KEY) === '1') {
+      touchTipsDue = false;
+      return;
+    }
+    touchTipsQuiet = tutorial.step === 'done' && quiet() ? touchTipsQuiet + dt : 0;
+    if (touchTipsQuiet < TOUCH_TIPS_QUIET) return;
+    touchTipsDue = false;
+    store?.setItem(TOUCH_TIPS_KEY, '1');
+    feedback.toast(t('Drag to move around, pinch to zoom, twist two fingers to turn'), true);
+  };
 
   // ── red dots on things to try (./dots.ts) ──────────────────────────────
   const dotsParam = page.get('dots');
@@ -1931,7 +2049,9 @@ export function createInterface(host: InterfaceHost): Interface {
       ghostPace.frame(updateGhost);
     },
     frame() {
+      stepGlide();
       stepRecentre();
+      showStraight();
       for (const s of sliders) s.refresh();
       flushStroke();
       // One heavy job per frame: a frame that carried a whole-town dressing leaves growth's edit for the
@@ -1940,7 +2060,9 @@ export function createInterface(host: InterfaceHost): Interface {
       dressedThisFrame = false;
       markers.update(tray.state.item === 'change' && !tray.state.idle, game.world, game.terrain);
       const now = performance.now();
-      tutorial.frame(Math.min(0.25, (now - lastFrame) / 1000));
+      const dt = Math.min(0.25, (now - lastFrame) / 1000);
+      tutorial.frame(dt);
+      touchTipsFrame(dt);
       lastFrame = now;
       dots.frame();
       root.classList.toggle('lc-visiting', host.visiting?.() ?? false);
