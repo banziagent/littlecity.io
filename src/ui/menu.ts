@@ -20,7 +20,6 @@ import { ISLAND_KIND_NAMES, ISLAND_KINDS, type IslandKind } from '@/terrain/kind
 import { CHARACTER_NAMES, CHARACTERS, type Character } from '@/townmaker/character';
 import { el, iconButton, isPhone, setIcon } from './dom';
 import { setDot } from './dots';
-import { icon } from './icons';
 import { track } from '@/app/analytics';
 
 /** The tip jar. On a wide screen a small link in the corner (interface.ts); on a phone, the menu's last row. */
@@ -103,6 +102,9 @@ export interface Menu {
   open(): void;
   close(): void;
 }
+
+/** Where a music or sounds switch brings its level back to when the slider had turned it all the way down. */
+const CHANNEL_BACK = 0.4;
 
 /** "harbour town" → "Harbour town". */
 const capital = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
@@ -207,15 +209,6 @@ export function createMenu(actions: MenuActions): Menu {
    */
   const leaving = (): HTMLElement | null =>
     actions.hasTown() ? el('small', { text: actions.myTowns ? t('The town you have now stays in My towns.') : t('The town you have now will be gone.') }) : null;
-
-  /** A volume row: an icon, a name and a slider 0–100. Not a menu item: the menu stays open while it is dragged. */
-  const volume = (id: string, iconId: string, label: string, value: number, set: (v: number) => void): HTMLElement => {
-    const range = el('input', {
-      attrs: { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round(value * 100)), 'aria-label': id === 'music' ? t('Music volume') : t('Sounds volume'), 'data-ui': `volume-${id}` },
-    });
-    range.addEventListener('input', () => set(Number(range.value) / 100));
-    return el('label', { class: 'lc-menu-volume' }, [el('span', { class: 'lc-btn-icon', html: icon(iconId) }), el('span', { class: 'lc-menu-volume-label', text: label }), range]);
-  };
 
   /** A screen of its own in the pop-up: a heading, its rows, and Back. */
   const screen = (ui: string, title: string, rows: (HTMLElement | null)[], backId: string, to: () => void, wide = false): HTMLElement =>
@@ -327,52 +320,69 @@ export function createMenu(actions: MenuActions): Menu {
 
   /** Settings, second screen: graphics, sound, the town's switches, and the language. */
   const showSettings = (): void => {
-    // Sound on or off and how loud the sounds are, in one row (ben, 2026-12-17): the speaker before "Sounds"
-    // is the switch (it silences the music too, as it always did), the slider after it the level.
-    const soundLabel = (on: boolean): string => (on ? t('Sound: on') : t('Sound: off'));
-    const showSound = (on: boolean): void => {
-      setIcon(sound, on ? 'sound-on' : 'sound-off');
-      sound.setAttribute('aria-label', soundLabel(on));
-      sound.setAttribute('aria-pressed', String(!on));
-      sound.title = soundLabel(on);
-      sounds?.classList.toggle('lc-menu-volume-off', !on);
-      music?.classList.toggle('lc-menu-volume-off', !on);
-    };
-    const soundOn = actions.sound();
-    const sound = iconButton(soundOn ? 'sound-on' : 'sound-off', soundLabel(soundOn), {
-      class: 'lc-menu-mute',
-      attrs: { 'data-menu': 'sound', 'aria-pressed': String(!soundOn), title: soundLabel(soundOn) },
-      on: {
-        click: () => {
-          actions.tried?.('sound');
-          const next = !actions.sound();
-          actions.setSound(next);
-          showSound(next);
+    // Music and sounds, a row each (ben, 2026-12-17): the icon before the name is that one's switch (to
+    // nothing, and back to the level it had), the slider after it its level. Each switch is for its own
+    // row alone. A player who had turned all sound off before (the old Sound: off) hears nothing until
+    // they turn one on: then only that one comes back, the other stays silent.
+    type Channel = { refresh(): void; mute(): void };
+    const channels: Channel[] = [];
+    const channel = (id: 'music' | 'sound', iconOn: string, iconOff: string, name: string, on: string, off: string, get: () => number, put: (v: number) => void): HTMLElement => {
+      let level = get();
+      let before = level > 0 ? level : CHANNEL_BACK;
+      const heard = (): boolean => level > 0 && actions.sound();
+      const range = el('input', {
+        attrs: { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round(level * 100)), 'aria-label': id === 'music' ? t('Music volume') : t('Sounds volume'), 'data-ui': `volume-${id}` },
+      });
+      const button = iconButton(heard() ? iconOn : iconOff, heard() ? on : off, { class: 'lc-menu-mute', attrs: { 'data-menu': id } });
+      const row = el('div', { class: 'lc-menu-volume' }, [button, el('span', { class: 'lc-menu-volume-label', text: name }), range]);
+      const show = (): void => {
+        const now = heard();
+        setIcon(button, now ? iconOn : iconOff);
+        button.setAttribute('aria-pressed', String(!now));
+        button.setAttribute('aria-label', now ? on : off);
+        button.title = now ? on : off;
+        row.classList.toggle('lc-menu-volume-off', !now);
+      };
+      const set = (v: number): void => {
+        level = v;
+        range.value = String(Math.round(v * 100));
+        put(v);
+        // Moving a level up where all sound was off turns sound on, with the other one kept silent.
+        if (v > 0 && !actions.sound()) {
+          for (const c of channels) if (c !== self) c.mute();
+          actions.setSound(true);
+        }
+        for (const c of channels) c.refresh();
+      };
+      const self: Channel = {
+        refresh: show,
+        mute() {
+          if (level > 0) before = level;
+          level = 0;
+          range.value = '0';
+          put(0);
+          show();
         },
-      },
-    });
-    // Moving either slider up turns sound on: nobody sets a level for something that is off.
-    const louder = (set: (v: number) => void) => (v: number) => {
-      set(v);
-      if (v > 0 && !actions.sound()) {
-        actions.setSound(true);
-        showSound(true);
-      }
+      };
+      channels.push(self);
+      button.addEventListener('click', () => {
+        actions.tried?.(id);
+        if (heard()) self.mute();
+        else set(level > 0 ? level : before);
+      });
+      range.addEventListener('input', () => set(Number(range.value) / 100));
+      show();
+      return row;
     };
-    const music = actions.musicVolume && actions.setMusicVolume ? volume('music', 'music', t('Music'), actions.musicVolume(), louder(actions.setMusicVolume)) : null;
-    const sounds: HTMLElement =
+    const music =
+      actions.musicVolume && actions.setMusicVolume
+        ? channel('music', 'music', 'music', t('Music'), t('Music: on'), t('Music: off'), actions.musicVolume, actions.setMusicVolume)
+        : null;
+    const sounds =
       actions.soundVolume && actions.setSoundVolume
-        ? (() => {
-            const setSounds = louder(actions.setSoundVolume);
-            const range = el('input', {
-              attrs: { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round(actions.soundVolume() * 100)), 'aria-label': t('Sounds volume'), 'data-ui': 'volume-sound' },
-            });
-            range.addEventListener('input', () => setSounds(Number(range.value) / 100));
-            return el('div', { class: 'lc-menu-volume' }, [sound, el('span', { class: 'lc-menu-volume-label', text: t('Sounds') }), range]);
-          })()
-        : el('div', { class: 'lc-menu-volume' }, [sound, el('span', { class: 'lc-menu-volume-label', text: t('Sounds') })]);
-    sounds.classList.toggle('lc-menu-volume-off', !soundOn);
-    music?.classList.toggle('lc-menu-volume-off', !soundOn);
+        ? channel('sound', 'sound-on', 'sound-off', t('Sounds'), t('Sound: on'), t('Sound: off'), actions.soundVolume, actions.setSoundVolume)
+        : // Without levels to set: the old switch for all sound.
+          toggle('sound', 'sound-on', (on) => (on ? t('Sound: on') : t('Sound: off')), actions.sound, actions.setSound);
     const rebuild =
       actions.rebuild && actions.setRebuild ? toggle('rebuild', 'mend', (on) => (on ? t('Rebuild: on') : t('Rebuild: off')), actions.rebuild, actions.setRebuild) : null;
     const raiders =

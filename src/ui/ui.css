@@ -515,6 +515,10 @@
   width: 25px;
   height: 25px;
 }
+/* Turned off: the music's note greys (the speaker shows its own crossed-out drawing). */
+.lc-menu-mute[data-menu='music'][aria-pressed='true'] .lc-btn-icon {
+  opacity: 0.35;
+}
 .lc-menu-volume-off:has(.lc-menu-mute) {
   opacity: 1;
 }

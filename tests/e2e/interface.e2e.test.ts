@@ -484,6 +484,7 @@ describe('desktop: mouse and keys', () => {
       'graphics-low',
       'graphics-balanced',
       'graphics-sharp',
+      'music',
       'sound',
       'rebuild',
       'raiders',
@@ -506,34 +507,33 @@ describe('desktop: mouse and keys', () => {
     // Raiders are off until the player switches them on (since 2026-11-27).
     expect(await js(page, `document.querySelector('[data-menu="raiders"]').textContent`)).toContain('off');
 
-    // Sound is on until the player turns it off, and the switch governs the music as well.
+    // Music and sounds each have a row: the icon switches that one alone, the slider sets its level.
+    const soundLevel = `Number(localStorage.getItem('little-city.sound-volume') ?? 1)`;
     expect(await debug(page, 'sound')).toBe(true);
     expect(await js(page, `window.__lc.music.volume`)).toBe(0.4);
+    // The speaker: sounds off, the music plays on; again, back to the level they had.
+    await page.locator('[data-ui="volume-sound"]').fill('50');
+    expect(await js(page, `localStorage.getItem('little-city.sound-volume')`)).toBe('0.5');
     await page.click('[data-menu="sound"]');
-    expect(await debug(page, 'sound')).toBe(false);
-    expect(await js(page, `window.__lc.music.volume`)).toBe(0);
-    expect(await js(page, `localStorage.getItem('little-city.sound')`)).toBe('off');
-    await page.click('[data-menu="sound"]');
-    expect(await debug(page, 'sound')).toBe(true);
+    expect(await js(page, soundLevel)).toBe(0);
     expect(await js(page, `window.__lc.music.volume`)).toBe(0.4);
-    // How loud: the music's slider (0 is off) and the sounds'.
+    expect(await page.getAttribute('[data-menu="sound"]', 'aria-pressed')).toBe('true');
+    await page.click('[data-menu="sound"]');
+    expect(await js(page, soundLevel)).toBe(0.5);
+    // The note: the music off, the sounds play on; again, back to its level.
     await page.locator('[data-ui="volume-music"]').fill('75');
     expect(await js(page, `window.__lc.music.volume`)).toBe(0.75);
     expect(await js(page, `localStorage.getItem('little-city.music-volume')`)).toBe('0.75');
+    await page.click('[data-menu="music"]');
+    expect(await js(page, `window.__lc.music.volume`)).toBe(0);
+    expect(await js(page, soundLevel)).toBe(0.5);
+    await page.click('[data-menu="music"]');
+    expect(await js(page, `window.__lc.music.volume`)).toBe(0.75);
+    // The slider down to nothing, then the note: back to a level that can be heard.
     await page.locator('[data-ui="volume-music"]').fill('0');
     expect(await js(page, `window.__lc.music.volume`)).toBe(0);
-    await page.locator('[data-ui="volume-sound"]').fill('50');
-    expect(await js(page, `localStorage.getItem('little-city.sound-volume')`)).toBe('0.5');
-    // With sound off, the slider's level is kept but nothing plays; moving a slider up turns sound on again.
-    await page.locator('[data-ui="volume-music"]').fill('60');
-    await page.click('[data-menu="sound"]');
-    expect(await debug(page, 'sound')).toBe(false);
-    expect(await js(page, `window.__lc.music.volume`)).toBe(0);
-    await page.locator('[data-ui="volume-music"]').fill('30');
-    expect(await debug(page, 'sound')).toBe(true);
-    expect(await js(page, `window.__lc.music.volume`)).toBe(0.3);
-    await page.click('[data-menu="sound"]');
-    expect(await debug(page, 'sound')).toBe(false);
+    await page.click('[data-menu="music"]');
+    expect(await js(page, `window.__lc.music.volume`)).toBeGreaterThan(0);
     await page.click('[data-ui="menu-button"]');
     expect(await page.isHidden('[data-ui="menu"]')).toBe(true);
     // The dev tuning panel is not in the game.
