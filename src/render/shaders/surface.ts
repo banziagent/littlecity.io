@@ -586,7 +586,12 @@ void main(){
   if (gl_FragCoord.z > texture(tDepth, gl_FragCoord.xy / uCanvas).x + 0.00003) discard;
   vec2 spx = vec2(dot(vW, uCamRight), dot(vW, uCamUp)) * CSS;
   vec4 fill;
-  if (vParams.z > 1.5) {            // an illegal target
+  float hatch = smoothstep(0.28, 0.5, abs(fract((spx.x - spx.y) / 5.0 + n2(spx * 0.05) * 0.6) - 0.5));
+  if (vParams.z > 3.5) {            // what the Erase tool would take: a red wash in loose strokes
+    fill = vec4(mix(uRed, vec3(1.0), 0.2), 0.3 + 0.3 * hatch);
+  } else if (vParams.z > 2.5) {     // grounding: the footprint's corner brackets and the plumb line, in pencil
+    fill = vec4(uInk, 0.28);
+  } else if (vParams.z > 1.5) {     // an illegal target
     fill = vec4(uRed, 0.88);
   } else if (vParams.z > 0.5) {     // an Auto neighbour that would change: a travelling glint
     float g = smoothstep(0.7, 1.0, sin((spx.x + spx.y) * 0.07 - uTime * 5.0));

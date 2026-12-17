@@ -4,7 +4,7 @@
 // world module's rules become.
 
 import { describe, expect, test } from 'vitest';
-import { key } from '@/core/grid';
+import { CELL_H, key } from '@/core/grid';
 import type { Edit, World } from '@/core/world';
 import type { ShapePlan } from '@/resolve/plan';
 import { flatTerrain } from '@/scenario';
@@ -146,7 +146,7 @@ describe('the ghost', () => {
     const { game } = setup();
     game.edit(place(10, 10));
     const cell = key(10, 1, 10);
-    expect(ghostFor({ tries: [place(10, 10)], at: cell }, game)).toEqual({ plan: game.shape, show: [], refuse: cell });
+    expect(ghostFor({ tries: [place(10, 10)], at: cell }, game)).toMatchObject({ plan: game.shape, show: [], refuse: cell, ground: [{ base: CELL_H }] });
   });
 
   test('Auto blocks whose resolved kind would change are the ones that shimmer', () => {

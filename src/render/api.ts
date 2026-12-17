@@ -54,7 +54,27 @@ export interface Ghost {
   shimmer?: readonly CellKey[];
   /** An illegal target: drawn as a red outline instead of a piece. */
   refuse?: CellKey;
+  /** Where the piece would stand: a pencil footprint on the surface under it, and a plumb line when it is up in the air. */
+  ground?: readonly GroundMark[];
+  /** What the Erase tool would take: washed in red. */
+  erase?: EraseMark;
 }
+
+/**
+ * One footprint of the ghost's grounding (world units): the rectangle [x0, x1] × [z0, z1] laid on the
+ * surface at height `floor` (ground, a roof or a floor below), under a piece whose bottom is at `base`.
+ */
+export interface GroundMark {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  floor: number;
+  base: number;
+}
+
+/** The thing an erase would take: a whole block, a floor piece, or an edge piece (a cell's E or S side). */
+export type EraseMark = { cell: CellKey; part: 'block' | 'floor' } | { cell: CellKey; part: 'edge'; side: 'E' | 'S' };
 
 export interface ViewStats {
   drawCalls: number;
