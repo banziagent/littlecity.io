@@ -746,7 +746,7 @@ describe('phone: touch', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a one-finger drag orbits instead of placing; two fingers pan and pinch to zoom', async () => {
+  test('a one-finger drag slides the picture instead of placing; two fingers pinch to zoom and pan', async () => {
     const { page, errors } = await open(TOWN, PHONE);
     const cdp = await page.context().newCDPSession(page);
     const camera = (): Promise<{ yaw: number; pitch: number; zoom: number; target: number[] }> => js(page, 'window.__lc.view.getCamera()');
@@ -756,10 +756,11 @@ describe('phone: touch', () => {
     await touch(cdp, 'touchStart', [{ x, y, id: 1 }]);
     for (let i = 1; i <= 6; i++) await touch(cdp, 'touchMove', [{ x: x + i * 12, y: y + i * 4, id: 1 }]);
     await touch(cdp, 'touchEnd', []);
-    // The camera turns on the next frame, which a slow machine (the gate on GitHub) may not have drawn yet.
-    await expect.poll(async () => (await camera()).yaw, { timeout: 10_000 }).not.toBe(start.yaw);
-    const orbited = await camera();
-    expect(orbited.zoom).toBe(start.zoom);
+    // The picture moves on the next frame, which a slow machine (the gate on GitHub) may not have drawn yet.
+    await expect.poll(async () => (await camera()).target, { timeout: 10_000 }).not.toEqual(start.target);
+    const slid = await camera();
+    expect(slid.yaw).toBe(start.yaw);
+    expect(slid.zoom).toBe(start.zoom);
     expect(await count(page)).toBe(5);
 
     // Pinch out: the two fingers move apart about their middle.
@@ -768,8 +769,8 @@ describe('phone: touch', () => {
     for (let i = 1; i <= 6; i++) await touch(cdp, 'touchMove', [{ x: x - 30 - i * 10, y, id: 1 }, { x: x + 30 + i * 10, y, id: 2 }]);
     await touch(cdp, 'touchEnd', []);
     const pinched = await camera();
-    expect(pinched.zoom).toBeGreaterThan(orbited.zoom * 1.5);
-    expect(pinched.yaw).toBe(orbited.yaw);
+    expect(pinched.zoom).toBeGreaterThan(slid.zoom * 1.5);
+    expect(pinched.yaw).toBe(slid.yaw);
 
     // Two fingers moving together slide the picture.
     await touch(cdp, 'touchStart', [{ x: x - 30, y, id: 1 }]);
