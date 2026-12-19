@@ -11,6 +11,7 @@
 // Uses only TownView, Signals, LifeRuntime and the scenario builder, like
 // tools/shot.
 
+import { pinPhoneSized } from '@/life/quality';
 import { CELL_H, keyX, keyY, keyZ, unedge } from '@/core/grid';
 import { hash } from '@/core/rand';
 import type { World } from '@/core/world';
@@ -491,6 +492,8 @@ const api = {
   async render(id: string, opts: { quality?: number; type?: string; margin?: number; settle?: number } = {}): Promise<string> {
     const entry = ENTRIES.find((e) => e.id === id);
     if (!entry) throw new Error(`no guide entry '${id}'`);
+    // (The page is the picture's size, 180 px wide: not a phone for all that. A data center's protest is drawn at its full number.)
+    pinPhoneSized(false);
     const scn = guideScenario(entry);
     const built = buildScenario(scn);
     const shape = resolveShape(built.world, built.terrain);
@@ -515,6 +518,11 @@ const api = {
         if (cue.what === 'raid') raidsOf(view.stage).summon({ at: { x, z } });
         else if (cue.what === 'fire') mischiefOf(view.stage).ignite(key(Math.floor(x), y, Math.floor(z)));
         else if (cue.what === 'scuffle') (globalThis as { __lcTown?: { crowd: { scuffles: { provoke(): unknown } } } }).__lcTown?.crowd.scuffles.provoke();
+        else if (cue.what === 'dc-chant' || cue.what === 'dc-robot') {
+          // A data center's protest (src/life/datacenter): a chant with tomatoes, or the robot out, at once.
+          const halls = (globalThis as { __lcDataCenter?: { halls: Map<string, { crowd: { picket: { provoke(what: string, now: boolean): void } } | null }> } }).__lcDataCenter?.halls;
+          for (const h of halls?.values() ?? []) h.crowd?.picket.provoke(cue.what === 'dc-chant' ? 'chant' : 'robot', true);
+        }
       }
       life.update(signals.advance(1 / 30));
     }

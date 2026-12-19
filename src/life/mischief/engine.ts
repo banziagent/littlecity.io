@@ -69,6 +69,12 @@ interface Fire {
   age: number;
   /** Burnt out, or put out: it will not catch again in this act. */
   done: boolean;
+  /**
+   * Seconds of accelerant left on it (a thrown bottle of spirits: src/life/datacenter): while there is any it
+   * burns fiercely whatever it is made of and lights nothing else; −1 once it is spent (the flames die down).
+   * 0 for every other fire.
+   */
+  fuel: number;
 }
 
 export interface Burning {
@@ -114,7 +120,8 @@ export interface Env {
 export interface MischiefEngine {
   /** The town changed (or first appeared). */
   sync(shape: ShapePlan): void;
-  ignite(cell: CellKey): boolean;
+  /** `fuel`: seconds of accelerant splashed on it (it burns fiercely for that long, even stone, and spreads to nothing). */
+  ignite(cell: CellKey, fuel?: number): boolean;
   /** Would `ignite` catch (decided now, done a moment later by a lightning strike)? Changes nothing. */
   canLight(cell: CellKey): boolean;
   /**
@@ -222,16 +229,18 @@ export function createMischiefEngine(seed: number): MischiefEngine {
 
   const fireAt = (cell: CellKey): Fire => {
     let f = fires.get(cell);
-    if (!f) fires.set(cell, (f = { cell, heat: 0, burning: false, intensity: 0, burnt: 0, age: 0, done: false }));
+    if (!f) fires.set(cell, (f = { cell, heat: 0, burning: false, intensity: 0, burnt: 0, age: 0, done: false, fuel: 0 }));
     return f;
   };
 
-  const light = (cell: CellKey): boolean => {
+  const light = (cell: CellKey, fuel = 0): boolean => {
     if (!world?.blocks.has(cell)) return false;
     const c = catchOf(cell);
-    if (c <= 0) return false;
+    if (c <= 0 && fuel <= 0) return false;
     const f = fireAt(cell);
-    if (f.burning || f.done) return false;
+    if (f.burning || (f.done && fuel <= 0)) return false;
+    f.done = false;
+    f.fuel = fuel > 0 ? fuel : 0;
     // A block already burnt out has nothing left to burn.
     const ruin = ruinOf(cell);
     if (ruinStage(ruin) === 3 && ruinCause(ruin) === 'fire') return false;
@@ -372,7 +381,8 @@ export function createMischiefEngine(seed: number): MischiefEngine {
     }
     const list = [...fires.values()];
     // Heat first (from this step's fires), then burning.
-    for (const f of list) if (f.burning) spread(f, env, dt);
+    // (A splash of accelerant burns where it landed: it heats nothing round it.)
+    for (const f of list) if (f.burning && f.fuel === 0) spread(f, env, dt);
     for (const f of list) {
       if (!f.burning) {
         if (f.done) continue;
@@ -388,8 +398,11 @@ export function createMischiefEngine(seed: number): MischiefEngine {
       const c = catchOf(f.cell);
       const stone = stoneAt(f.cell);
       const cap = stone ? FIRE.scorchedAt + 0.04 : 1;
-      const target = stone ? 0.35 : f.burnt < 0.7 ? 1 : Math.max(0, (1 - f.burnt) / 0.3);
-      f.intensity += (target - f.intensity) * Math.min(1, FIRE.growth * (0.4 + c) * dt * (target > f.intensity ? 1 : 2.5));
+      // Accelerant: fierce while it lasts; spent, the flames on stone die down by themselves.
+      const fuelled = f.fuel > 0;
+      if (fuelled && (f.fuel -= dt) <= 0) f.fuel = -1;
+      const target = fuelled ? 1 : stone ? (f.fuel < 0 ? 0 : 0.35) : f.burnt < 0.7 ? 1 : Math.max(0, (1 - f.burnt) / 0.3);
+      f.intensity += (target - f.intensity) * Math.min(1, FIRE.growth * (fuelled ? 3 : 0.4 + c) * dt * (target > f.intensity ? 1 : 2.5));
       f.intensity -= (env.rain ?? 0) * FIRE.rain * dt;
       f.burnt = Math.min(cap, f.burnt + FIRE.burn * Math.max(0, f.intensity) * (0.6 + 0.6 * c) * dt);
       const stage = stageFor(f.burnt);
@@ -399,7 +412,7 @@ export function createMischiefEngine(seed: number): MischiefEngine {
         f.intensity = 0;
         f.done = true;
       }
-      if (stone && f.burnt >= cap) {
+      if (stone && f.burnt >= cap && f.fuel === 0) {
         f.burning = false;
         f.intensity = 0;
         f.done = true;
@@ -421,8 +434,8 @@ export function createMischiefEngine(seed: number): MischiefEngine {
       for (const [cell, v] of pending) if ((world.blocks.get(cell)?.ruin ?? 0) === v || !world.blocks.has(cell)) pending.delete(cell);
       for (const cell of fires.keys()) if (!world.blocks.has(cell)) fires.delete(cell);
     },
-    ignite(cell) {
-      return light(cell);
+    ignite(cell, fuel = 0) {
+      return light(cell, fuel);
     },
     canLight(cell) {
       if (!world?.blocks.has(cell) || catchOf(cell) <= 0) return false;

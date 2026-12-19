@@ -15,6 +15,7 @@ import { compose, multiply, rotationX, rotationY, rotationZ, scaling, translatio
 import { hash, rand } from '@/core/rand';
 import { blastChunks, roofSamplerOfMesh, type withDamage } from '@/gen/damage/damage';
 import { chunkMatrix, type Chunk } from '@/gen/damage/debris';
+import { FIRE_MOUTH } from '@/gen/damage/extras';
 import { AIRBORNE } from '@/gen/airborne';
 import { Soup } from '@/gen/damage/poly';
 import { allGenerators, allParts } from '@/gen/discover';
@@ -199,18 +200,20 @@ function spotsOf(shape: ShapePlan, cell: CellKey, sample: ((x: number, z: number
   const out: Spot[] = [];
   const top = sid === undefined || shape.structureAt.get(key(x, y + 1, z)) !== sid;
   const seed = hash(shape.world.seed, 'flames', cell);
-  if (HOUSELIKE.has(kind)) {
+  // A house's windows and doors; and whatever else is an opening in all but name (FIRE_MOUTH: a data center's door and rack slots).
+  const houselike = HOUSELIKE.has(kind);
+  {
     const feats = (sid === undefined ? [] : shape.featuresByStructure.get(sid) ?? []).filter(
-      (f) => f.cell === cell && f.dir !== undefined && (f.type === 'window' || f.type === 'door'),
+      (f) => f.cell === cell && f.dir !== undefined && (houselike ? f.type === 'window' || f.type === 'door' : f.type !== 'window' && f.type !== 'door' && FIRE_MOUTH[f.type] !== undefined),
     );
     feats.sort((a, b) => hash(seed, a.id) - hash(seed, b.id));
     for (const f of feats.slice(0, LIGHT ? 1 : 2)) {
       const [dx, dz] = DIR4[f.dir!]!;
-      const door = f.type === 'door';
+      const door = FIRE_MOUTH[f.type] === 'door';
       out.push({ x: x + 0.5 + dx * 0.5, y: floor + (door ? 0.04 : 0.26), z: z + 0.5 + dz * 0.5, size: door ? 0.6 : 0.5, top: false, window: true, nx: dx, nz: dz });
     }
   }
-  if (!top && HOUSELIKE.has(kind)) return out;
+  if (!top && (houselike || out.length > 0)) return out;
   // On top: the highest surface over a few points of the cell (its middle and toward each side).
   const pts: [number, number][] = [[0.5, 0.5], [0.24, 0.5], [0.76, 0.5], [0.5, 0.24], [0.5, 0.76]];
   const cands: { x: number; y: number; z: number }[] = [];

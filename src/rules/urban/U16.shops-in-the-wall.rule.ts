@@ -49,7 +49,7 @@ import { claimsOf, emit, placer, type Placed } from './plots';
 
 const RULE = 'U16.shops-in-the-wall';
 /** Roles whose walls stay as they are. */
-const KEEP_BLANK = new Set(['keep', 'gatehouse', 'quay-wall', 'temple', 'plinth']);
+const KEEP_BLANK = new Set(['data-center', 'keep', 'gatehouse', 'quay-wall', 'temple', 'plinth']);
 const GOODS = ['wine', 'bread', 'pots', 'cobbler', 'fruit'] as const;
 const RUN_MIN = 3;
 /** A wall is a shopfront when a street or plaza lies this many cells out or nearer, across bare grass. */

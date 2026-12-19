@@ -472,7 +472,7 @@ export function createInterface(host: InterfaceHost): Interface {
       )
     : null;
 
-  // "What's new in 1.1" (./whats-new.ts): the items this page shows (posting from the sky needs Global Village).
+  // "What's new" (./whats-new.ts): the items this page shows (posting from the sky needs Global Village).
   const whatsNewItems = shownItems(WHATS_NEW, { forum: !!(host.forum && (FORUM_URL || PREVIEW_POST)) && !new URLSearchParams(location.search).has('scenario') });
   const menu = createMenu({
     growTown(kind) {
@@ -1979,7 +1979,7 @@ export function createInterface(host: InterfaceHost): Interface {
     whenDressed(() => void fly.enter());
   };
 
-  // ── "What's new in 1.1" (./whats-new.ts): once, to every player, when nothing else is in the way ──
+  // ── "What's new" (./whats-new.ts): once, to every player, when nothing else is in the way ──
   /** The card is due this visit (a player who has not seen it, or ?whatsnew=1). */
   let whatsNewDueNow = false;
   let whatsNewEl: HTMLElement | null = null;

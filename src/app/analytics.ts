@@ -24,7 +24,7 @@
 //   town_shared       {via: link | link_box | file}
 //   postcard_saved, town_downloaded, town_file_opened, shared_town_kept, shared_town_left,
 //   town_grown {new_island}, new_island, guide_opened (the Almanac), fly_started
-//   whats_new         {action: shown | try, from?: start | menu, item?}: "What's new in 1.1" (src/ui/whats-new.ts) shown
+//   whats_new         {action: shown | try, from?: start | menu, item?}: "What's new" (src/ui/whats-new.ts) shown
 //                     (once to a returning player, or from the menu), or an item's Try it pressed
 // Global Village (src/ui/forum-button.ts, src/forum/; never with VITE_FORUM_URL empty):
 //   forum_opened      {tab: top | new | mine}: the forum's button pressed

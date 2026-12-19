@@ -42,3 +42,18 @@ export function setObstacles(stage: LifeStage, list: (() => readonly Obstacle[])
   if (list) bodies.set(stage, list);
   else bodies.delete(stage);
 }
+
+const more = new WeakMap<LifeStage, Map<string, (into: Obstacle[]) => void>>();
+/**
+ * Others who stand about in the open (the data center's protest, src/life/datacenter): each adds its own
+ * bodies to the garrison's list, once a frame (garrison.system.ts calls them after its own). Null takes one away.
+ */
+export function setMoreObstacles(stage: LifeStage, key: string, add: ((into: Obstacle[]) => void) | null): void {
+  let m = more.get(stage);
+  if (!m) more.set(stage, (m = new Map()));
+  if (add) m.set(key, add);
+  else m.delete(key);
+}
+export function moreObstaclesOf(stage: LifeStage): ReadonlyMap<string, (into: Obstacle[]) => void> | undefined {
+  return more.get(stage);
+}

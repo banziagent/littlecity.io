@@ -79,7 +79,7 @@ export interface MenuActions {
   /** The raid (src/life/raid): raiders come on their own now and then. Left out of the menu when absent. */
   raiders?(): boolean;
   setRaiders?(on: boolean): void;
-  /** "What's new in 1.1" again (./whats-new.ts). Left out of the menu when absent. */
+  /** "What's new" again (./whats-new.ts). Left out of the menu when absent. */
   whatsNew?(): void;
   /** The language the game speaks: the one in use, and the player's choice of another. Left out of the menu when absent. */
   language?: { current(): Lang; choose(lang: Lang): void };

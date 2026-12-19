@@ -10,7 +10,7 @@ import { defineSystem, type LifeStage } from '../api';
 import { noiseBuffer, pop, strike } from '../sound/synth';
 import { holdAudio, releaseAudio } from '../sound/context';
 import { SOUND_VOLUME_DEFAULT, SOUND_VOLUME_EVENT, SOUND_VOLUME_KEY, readVolume, soundOn } from '../sound/volume';
-import { mischiefOf, type Director } from './director';
+import { mischiefOf, type Cue, type Director } from './director';
 import { ufosOf } from './ufo.system';
 
 /** The master level with the player's volume for sounds on it (the menu's slider). */
@@ -127,6 +127,62 @@ function start(st: State): void {
   rayOsc.connect(ray).connect(master);
   rayOsc.start();
   st.audio = { ac, master, noise, crackle, hiss, hum, humOsc, ray, rayOsc };
+}
+
+/**
+ * The data center's sounds (src/life/datacenter): the door's alarm (two flat beeps, twice), the cheerful
+ * tick of the robot's box, its laser (a saw that falls fast, with a crackle), a tomato on marble, a bottle
+ * breaking, somebody landing flat.
+ */
+function cue(a: Audio, what: Cue, n: number): void {
+  const { ac, master } = a;
+  const t = ac.currentTime;
+  const tone = (type: OscillatorType, f0: number, f1: number, at: number, dur: number, gain: number): void => {
+    const o = ac.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t + at);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + at + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0, t + at);
+    g.gain.linearRampToValueAtTime(gain, t + at + 0.008);
+    g.gain.setValueAtTime(gain, t + at + dur * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+    o.connect(g).connect(master);
+    o.start(t + at);
+    o.stop(t + at + dur + 0.02);
+  };
+  const hissOf = (type: BiquadFilterType, f: number, at: number, dur: number, gain: number): void => {
+    const src = ac.createBufferSource();
+    src.buffer = a.noise;
+    const filter = ac.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = f;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(gain, t + at);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+    src.connect(filter).connect(g).connect(master);
+    src.start(t + at, (n % 7) * 0.13);
+    src.stop(t + at + dur + 0.02);
+  };
+  if (what === 'alarm') {
+    for (const at of [0, 0.22, 0.55, 0.77]) tone('square', 740, 740, at, 0.14, 0.05);
+  } else if (what === 'tick') {
+    tone('sine', 880, 880, 0, 0.09, 0.16);
+    tone('sine', 1320, 1320, 0.1, 0.16, 0.16);
+  } else if (what === 'zap') {
+    tone('sawtooth', 2400, 180, 0, 0.36, 0.16);
+    tone('square', 1200, 90, 0.02, 0.34, 0.07);
+    hissOf('highpass', 3000, 0, 0.3, 0.12);
+  } else if (what === 'splat') {
+    pop(ac, master, a.noise, 0.2, (n % 5) * 0.2);
+    hissOf('lowpass', 700, 0, 0.12, 0.2);
+  } else if (what === 'smash') {
+    hissOf('highpass', 4200, 0, 0.22, 0.3);
+    for (const [f, at] of [[2900, 0], [3700, 0.03], [4600, 0.07]] as const) tone('sine', f, f * 0.96, at, 0.16, 0.05);
+  } else {
+    tone('sine', 150, 60, 0, 0.16, 0.3);
+    hissOf('lowpass', 400, 0, 0.1, 0.18);
+  }
 }
 
 /** A UFO shooting off: a quick rising zip. */
@@ -323,7 +379,8 @@ export default defineSystem<State>({
       st.d.on((e) => {
         const a = st.audio;
         if (!a || !st.wanted) return;
-        if (e.type === 'drop' && e.bomb.nuke) nukeWarning(a, e.bomb.fall);
+        if (e.type === 'cue') cue(a, e.what, st.n++);
+        else if (e.type === 'drop' && e.bomb.nuke) nukeWarning(a, e.bomb.fall);
         else if (e.type === 'strike') thunder(a);
         else if (e.type === 'lit') st.bellUntil = Math.max(st.bellUntil, a.ac.currentTime + 4);
         else if (e.type === 'blast') {

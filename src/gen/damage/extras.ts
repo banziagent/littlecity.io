@@ -259,3 +259,9 @@ export function ashFloor(b: MeshBuilder, x0: number, z0: number, x1: number, z1:
 
 /** The thickness of a broken wall's inside face, by style. */
 export const wallThickness = (): number => RUIN.wallThickness;
+
+/**
+ * The openings a fire shows at and leaves soot over: a door or a window, or a feature that is one in all but
+ * name (a data center's service door and rack slots, R-M13). By feature type; what it burns like.
+ */
+export const FIRE_MOUTH: Readonly<Record<string, 'door' | 'window'>> = { door: 'door', window: 'window', 'server-bay': 'door', 'rack-slot': 'window' };

@@ -1,4 +1,4 @@
-// "What's new in Little City 1.1" (for the loyal players): a card shown once to every player on their first
+// "What's new in Little City" (1.1 for the loyal players; 1.2, data centers): a card shown once to every player on their first
 // visit after the update; a first-time player sees it after their welcome (./welcome.ts) has gone. The welcome card's size and place: a title, a short list (a
 // small picture rendered from the game, a title, one line and "Try it" for each), and "Got it". The menu's
 // "What's new" opens it again. Owner: Interface.
@@ -10,7 +10,7 @@ import { t } from '@/i18n';
 import { el, iconButton } from './dom';
 
 /** The update this card is about; a browser that has seen it keeps this in WHATS_NEW_KEY. */
-export const WHATS_NEW_VERSION = '1.1';
+export const WHATS_NEW_VERSION = '1.2';
 export const WHATS_NEW_KEY = 'lc:whatsnew';
 
 /**
@@ -32,36 +32,23 @@ export interface WhatsNewItem {
   needsForum?: boolean;
   title(): string;
   line?(): string;
-  /** public/whatsnew/<picture>.webp: 240 × 150, shown 120 × 75 (a still rendered from the game). */
+  /**
+   * public/whatsnew/<picture>.webp, a still rendered from the game: 240 × 150, shown 120 × 75 beside its words
+   * on a card of several; on a card of one, 640 × 400, shown across the card's width.
+   */
   picture?: string;
   try?: WhatsNewTry;
 }
 
 export const WHATS_NEW: readonly WhatsNewItem[] = [
+  // ── 1.2: data centers (Derek: one item, one paragraph, one Try it) ──
   {
-    id: 'fly-post',
+    id: 'data-center',
     ready: true,
-    needsForum: true,
-    title: () => t('Post from the sky'),
-    line: () => t('Fly over your town and post the view to Global Village.'),
-    picture: 'fly-post',
-    try: { kind: 'fly' },
-  },
-  {
-    id: 'new-pieces',
-    ready: true,
-    title: () => t('New buildings: the Flag and the Cannon'),
-    line: () => t("On the Ground tab. Cannons fire on raiders' boats."),
-    picture: 'new-pieces',
-    try: { kind: 'almanac', entry: 'cannon' },
-  },
-  {
-    id: 'new-almanac',
-    ready: true,
-    title: () => t('New in the Almanac: quarry, sawpit, barracks'),
-    line: () => t('They form by themselves: a small house with a yard by a cliff, by the woods, or a fenced drill yard.'),
-    picture: 'new-almanac',
-    try: { kind: 'almanac', entry: 'barracks' },
+    title: () => t('Introducing data centers'),
+    line: () => t('Stack marble of one colour exactly six blocks high on nine or more squares that join, in any shape. Townspeople will come to protest, and sometimes its robot fights back.'),
+    picture: 'data-centers',
+    try: { kind: 'almanac', entry: 'data-center' },
   },
 ];
 
@@ -93,9 +80,32 @@ export function rememberWhatsNew(storage: Pick<Storage, 'setItem'> | null, versi
   }
 }
 
-/** The card: its items, "Try it" on each that has one, "Got it" and the corner's close to put it away. */
+/**
+ * The card: its items, "Try it" on each that has one, "Got it" and the corner's close to put it away. One item
+ * (1.2) is laid out as one piece: the picture across the card, the title and its paragraph under it, and at the
+ * foot "Try it" bottom left and "Got it" bottom right, the same size.
+ */
 export function whatsNewCard(items: readonly WhatsNewItem[], actions: { tryIt(item: WhatsNewItem): void; close(): void }): HTMLElement {
   const base = (import.meta.env?.BASE_URL as string | undefined) ?? '/';
+  const title = t('What’s new in Little City 1.2');
+  const ok = el('button', { class: 'lc-text-btn lc-primary', text: t('Got it'), attrs: { type: 'button', 'data-ui': 'whats-new-ok' }, on: { click: () => actions.close() } });
+  const closer = iconButton('close', t('Close'), { class: 'lc-welcome-close', attrs: { 'data-ui': 'whats-new-close' }, on: { click: () => actions.close() } });
+  if (items.length === 1) {
+    const item = items[0]!;
+    return el('div', { class: 'lc-card lc-welcome lc-whatsnew lc-whatsnew-one', attrs: { role: 'dialog', 'aria-label': title, 'data-ui': 'whats-new', 'data-whatsnew': item.id } }, [
+      closer,
+      el('strong', { text: title }),
+      ...(item.picture ? [el('img', { class: 'lc-whatsnew-hero', attrs: { src: `${base}whatsnew/${item.picture}.webp`, alt: '', width: '320', height: '200', draggable: 'false' } })] : []),
+      el('b', { class: 'lc-whatsnew-title', text: item.title() }),
+      ...(item.line ? [el('p', { class: 'lc-whatsnew-line', text: item.line() })] : []),
+      el('div', { class: 'lc-whatsnew-actions' }, [
+        ...(item.try
+          ? [el('button', { class: 'lc-text-btn lc-whatsnew-try', text: t('Try it'), attrs: { type: 'button', 'data-ui': `whats-new-try-${item.id}` }, on: { click: () => actions.tryIt(item) } })]
+          : []),
+        ok,
+      ]),
+    ]);
+  }
   const rows = items.map((item) => {
     // The picture on the left; to its right the title, the line, and Try it under them.
     const words = el('div', { class: 'lc-whatsnew-words' }, [
@@ -119,13 +129,10 @@ export function whatsNewCard(items: readonly WhatsNewItem[], actions: { tryIt(it
       words,
     ]);
   });
-  const title = t('What’s new in Little City 1.1');
   return el('div', { class: 'lc-card lc-welcome lc-whatsnew', attrs: { role: 'dialog', 'aria-label': title, 'data-ui': 'whats-new' } }, [
-    iconButton('close', t('Close'), { class: 'lc-welcome-close', attrs: { 'data-ui': 'whats-new-close' }, on: { click: () => actions.close() } }),
+    closer,
     el('strong', { text: title }),
     el('ul', { class: 'lc-whatsnew-items' }, rows),
-    el('div', { class: 'lc-whatsnew-actions' }, [
-      el('button', { class: 'lc-text-btn lc-primary', text: t('Got it'), attrs: { type: 'button', 'data-ui': 'whats-new-ok' }, on: { click: () => actions.close() } }),
-    ]),
+    el('div', { class: 'lc-whatsnew-actions' }, [ok]),
   ]);
 }

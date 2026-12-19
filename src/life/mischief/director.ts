@@ -100,10 +100,15 @@ export type MischiefEvent =
   | { type: 'blast'; bomb: number; blast: BlastEvent; nuke?: boolean }
   | { type: 'knock'; structure: StructureId; cell: CellKey }
   | { type: 'mend'; structure: StructureId; cell: CellKey }
+  /** Something only heard (sound.system.ts): the data center's robot and its protest (src/life/datacenter). */
+  | { type: 'cue'; what: Cue }
   /** Everything going on was called off (undo mid-act, or a different town): drop whatever is still showing. */
   | { type: 'reset' }
   /** The player pressed undo (after any act was over): a show tied to nothing in the town (a nuke over the sea) ends. */
   | { type: 'undo' };
+
+/** Sounds with nothing drawn by mischief behind them: the robot's alarm, the tick of its box, its laser, a tomato on the wall, a bottle breaking, somebody landing on their back. */
+export type Cue = 'alarm' | 'tick' | 'zap' | 'splat' | 'smash' | 'thud';
 
 /**
  * How long a fire's damage waits between writes into the town (ms), for what one write costs there (ms): a
@@ -210,6 +215,46 @@ export class Director {
     else this.settleSoon();
     return ok;
   }
+
+  /**
+   * The town's own arson (the protest's bottle of spirits at a data center, src/life/datacenter): these blocks
+   * burn fiercely for `fuel` seconds whatever they are made of, and light nothing round them. Nobody clicked,
+   * so it opens no act and makes no undo step: its charring is written the way the town's mending is (amend),
+   * and undo goes back past it. True if anything caught.
+   *
+   * `burst`: the bottle goes off as well. Only the blocks it names are knocked about (each `amount` stages
+   * worse: three brings a block down, and what stands on it), so nothing beside the building is cracked or
+   * lit; the bang at `point` is a bomb's all the same (dust, the building's own chunks in the air, birds up,
+   * whoever stands near blown off their feet).
+   */
+  torch(cells: readonly CellKey[], fuel: number, burst?: { point: readonly [number, number, number]; hits: readonly { cell: CellKey; amount: number }[] }): boolean {
+    if (!this.shape) return false;
+    let any = false;
+    if (burst) {
+      const hit: BlastEvent['hit'] = [];
+      for (const h of burst.hits) {
+        if (!this.shape.world.blocks.has(h.cell) || !this.engine.applyDamage(h.cell, 'blast', h.amount)) continue;
+        hit.push({ cell: h.cell, stage: Math.min(3, h.amount) as 1 | 2 | 3 });
+      }
+      if (hit.length > 0) {
+        any = true;
+        this.emit({ type: 'blast', bomb: this.nextBomb++, blast: { point: [burst.point[0], burst.point[1], burst.point[2]], power: 0.5, water: false, hit, lit: [] } });
+      }
+    }
+    for (const cell of cells) {
+      if (!this.shape.world.blocks.has(cell) || !this.engine.ignite(cell, fuel)) continue;
+      any = true;
+      this.emit({ type: 'lit', cell });
+    }
+    if (any) this.wild = true;
+    return any;
+  }
+  /** Says a sound (heard only if the player has sound on). */
+  cue(what: Cue): void {
+    this.emit({ type: 'cue', what });
+  }
+  /** A fire nobody clicked for is burning (see `torch`): with no act open its edits amend the present step. */
+  private wild = false;
 
   /** Lightning: a storm cloud over the building and, a moment later, a bolt that sets it alight. True if it will catch. */
   strike(cell: CellKey, point: readonly [number, number, number]): boolean {
@@ -520,8 +565,10 @@ export class Director {
     if (edits.length > 0) {
       this.lastWrite = this.now();
       if (this.act) this.host?.apply(edits);
+      else if (this.wild) this.host?.amend(edits);
       else this.host?.edit(edits);
     }
+    if (this.wild && !this.engine.busy && edits.length === 0) this.wild = false;
     if (this.act && !this.busy && edits.length === 0) {
       // Wait a couple of frames so the last edits have come back through sync.
       if (++this.quietFrames > 2) {
@@ -554,6 +601,7 @@ export class Director {
   /** Forgets everything (a new town); does not touch the game. */
   reset(): void {
     this.emit({ type: 'reset' });
+    this.wild = false;
     this.holds.clear();
     this.threats = [];
     this.extra = [];

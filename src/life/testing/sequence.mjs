@@ -12,6 +12,7 @@
 //   --season winter|festival|<year 0..1> --weather snow|rain|...   hold a season and weather (default: as the app
 //                            opens, summer and a clear sky, running); --settle brings the weather in at once
 //   --year 0.74 --year-run   start the year there and let it run (so a change of season can be watched)
+//   --lang zh                the game in that language (what is lettered in the town: a protest's placards)
 //   --warm 2000              milliseconds of life to play before the sequence starts
 //   --edit 'place:house@10,1,10; erase@12,1,10; floor:path@9,1,9; kind:tower@10,1,10; edge:fence@10,1,10,E'
 //                            edits applied at the first frame (x,y,z are grid cells; y is the level)
@@ -26,6 +27,7 @@
 //   (x: cells off its side); 'knockall@0,0,0' knocks every building a stage worse. --follow-raid keeps the camera on the raid (its ship, then the band).
 //   building a stage worse, 'mend@10,1,10' / 'mendall@10,1,10' mends it, 'undo@0,0,0' presses undo,
 //   'ufo@10,1,10' calls the UFO there (it comes for the nearest person on screen),
+//   'robot@0,0,0' brings the data center's robot out and 'riot@0,0,0' has the protest throw its bottle (src/life/datacenter),
 //   'crowdbomb@d,0,0' / 'crowdnuke@d,0,0' drops one d cells off the busiest knot of people out and aims the camera there
 //   --hand person|dog|cat|hen|sheep|soldier|grazer|horse|rider|pigeon|<boat or ship kind>|building,<dx>,<dz>,<ms>[,drop]   the Mischief drawer's Hand, with real
 //                            mouse events: picks up the one of that kind nearest the camera's target, carries it
@@ -96,6 +98,7 @@ try {
   if (flags.season !== undefined) query += `&season=${encodeURIComponent(String(flags.season))}`;
   if (flags.weather !== undefined) query += `&weather=${encodeURIComponent(String(flags.weather))}`;
   if (flags.settle) query += '&settle=1';
+  if (flags.lang !== undefined) query += `&lang=${encodeURIComponent(String(flags.lang))}`;
   await page.goto(`${server.url}/?${query}`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__lc !== undefined, null, { timeout: 60_000 });
   // The interface is not what is being looked at.
@@ -249,6 +252,13 @@ try {
           const v = window.__lc.view, c = v.canvas.getBoundingClientRect();
           const seen = (x, y, z) => { const [sx, sy] = v.worldToScreen([x, y, z]); return sx >= 16 && sy >= 16 && sx <= c.width - 16 && sy <= c.height - 16; };
           done.push(window.__lcUfo?.call(e.x + 0.5, e.y * 0.8, e.z + 0.5, seen) ? 'ufo called' : 'no ufo');
+          continue;
+        }
+        if (e.verb === 'robot' || e.verb === 'riot') {
+          // The data center's protest (src/life/datacenter): the robot out now, or the bottle thrown now.
+          let n = 0;
+          for (const h of window.__lcDataCenter?.halls.values() ?? []) if (h.crowd) { h.crowd.picket.provoke(e.verb); n++; }
+          done.push(n ? e.verb : 'no data center with a protest');
           continue;
         }
         if (e.verb === 'bomb') { m.dropBomb([e.x + 0.5, e.y * 0.8, e.z + 0.5]); done.push('bomb'); continue; }

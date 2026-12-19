@@ -24,7 +24,7 @@ const ROLES = [
   'cliff-house', 'greenhouse', 'lookout-cottage', 'cottage',
   'steeple', 'castle-turret', 'clock-tower', 'observatory', 'dovecote', 'campanile', 'watchtower',
   'lighthouse', 'windmill',
-  'temple', 'gatehouse', 'keep', 'grand-steps', 'quay-wall', 'plinth', 'terrace',
+  'data-center', 'temple', 'gatehouse', 'keep', 'grand-steps', 'quay-wall', 'plinth', 'terrace',
   'stone-bridge', 'sky-bridge', 'flying-buttress', 'gateway', 'loggia', 'viaduct',
   'quay', 'pier', 'boardwalk', 'jetty', 'shipyard',
   'palm', 'willow', 'pine', 'planter-tree', 'fruit-tree', 'grove-tree', 'round-tree', 'cypress', 'bush',
@@ -242,6 +242,7 @@ function survey(): Surveyed[] {
  * the expectation, listed so a new stamp can take them off).
  */
 const NOT_PLACED: Record<string, string> = {
+  'data-center': 'The player-built marble Easter egg.',
   cannon: 'An Empire piece (empireOnly; on Free build\'s tray by hand only since 1.1): Grow a town never places a Cannon',
   flagstaff: 'An Empire piece (empireOnly; on Free build\'s tray by hand only since 1.1): Grow a town never places a Flag',
   monument: 'An Empire piece (empireOnly; on Free build\'s tray by hand only since 1.1): Grow a town never places a Monument',
@@ -346,7 +347,7 @@ describe('grow a town: the survey (seeds 1 to 30, both generators)', () => {
     }
     console.log(`guide entries never grown: ${missing.join(', ') || 'none'}`);
     // Entries that need the player's hand (digging a river, painting a croquet lawn) may stay missing.
-    const allowed = new Set(['cannon', 'flag', 'monument', 'barracks', 'dug-river', 'croquet-lawn', 'boules-court', 'running-track', 'kickabout-green', 'wedding', 'market-day', 'garrison', 'rider', 'cog', 'ships']);
+    const allowed = new Set(['data-center', 'data-center-protest', 'security-robot', 'cannon', 'flag', 'monument', 'barracks', 'dug-river', 'croquet-lawn', 'boules-court', 'running-track', 'kickabout-green', 'wedding', 'market-day', 'garrison', 'rider', 'cog', 'ships']);
     expect(missing.filter((m) => !allowed.has(m))).toEqual([]);
   });
 

@@ -21,6 +21,7 @@ import { ownSockets } from '@/parts/monuments/kit';
 import { bollard, pedestal, pediment, quayStair } from '@/parts/monuments/marble-parts';
 import { arrowSlit, slitWindow, towerDoor } from '@/parts/monuments/openings';
 import { obelisk, victoryColumn } from '@/parts/structures/obelisk';
+import { drawDataCenter } from './data-center';
 import { drawPavilion, pavilionLayout, type Pavilion } from './pavilion';
 
 const FACE: readonly BoxFace[] = ['n', 'e', 's', 'w'];
@@ -234,7 +235,8 @@ export default defineGenerator({
       if (low.length) b.box([x, y, z], [x + 1, y + CELL_H, z + 1], { only: low, bevelTop: c.topOpen && MONUMENTS.marbleCornice <= 0 });
       if (high.length) b.box([x, y, z], [x + 1, top, z + 1], { only: high, bevelTop: c.topOpen && MONUMENTS.marbleCornice <= 0 });
       if (!c.topOpen) continue;
-      if (!(paved && c.walkable)) {
+      // (A data center's roof is its plant's deck: plain stone.)
+      if (!(paved && c.walkable) || role === 'data-center') {
         b.box([x, y, z], [x + 1, top, z + 1], { only: ['top'] });
         continue;
       }
@@ -303,11 +305,13 @@ export default defineGenerator({
       );
     }
     // A string course at every storey line: the pen lines a tall wall needs.
-    if (MONUMENTS.marbleCourse > 0) {
+    if (MONUMENTS.marbleCourse > 0 && role !== 'data-center') {
       b.with({ color: castle ? PALETTE.stoneShade : stone, pattern: PATTERN.none, ink: 'course' }, () =>
         band((c, d) => wallOn(c, d) && !c.against[d] && !c.topOpen && !besideSteps(c.cell, d), () => CELL_H - MONUMENTS.marbleCourse / 2, MONUMENTS.marbleCourse, MONUMENTS.marbleCourseOut),
       );
     }
+    // R-M13: the data center's bands, piers, louvres, door and roof plant (./data-center.ts).
+    if (role === 'data-center') drawDataCenter({ b, s, plan, cells, byCell, stone, features, anchors, band, moving: parts.has('actor', 'data-center') });
     if (role === 'podium') {
       // R-M08: a podium's long walls are ordered by flat pilasters on every second cell line, from the base
       // course to the cornice, so a big wall reads as a designed base and not as a blank slab.
@@ -423,7 +427,7 @@ export default defineGenerator({
     const roof = RAMPS.roof[Math.floor(rand(s.seed, 'roof') * RAMPS.roof.length)]!;
     if (role === 'stoa') stoaRoof(b, s, roof, stone, plan.tags.get(s.id));
     for (const f of features) {
-      if (f.type === 'battlement' || f.type === 'stylobate') continue;
+      if (f.type === 'battlement' || f.type === 'stylobate' || f.type === 'server-bay' || f.type === 'rack-slot' || f.type === 'exhaust-stack') continue;
       if (f.type === 'broad-steps') {
         // People sit on the second step, facing downhill.
         if (f.cell !== undefined && f.dir !== undefined) ownSockets(plan, anchors, f.id, faceFrame(f.cell, f.dir as Dir4, CELL_H / 2), { seat: translation(0, 0, -0.38) });

@@ -32,7 +32,7 @@ import type { ShapePlan, DressingPlan } from '@/resolve/plan';
 import { PERSON } from '@/style/people';
 import type { Mat4Like } from '@/core/mat4';
 import { critterPose, crittersOf } from '../mischief/critters';
-import { crowdOf, setObstacles, type Obstacle } from '../doors/table';
+import { crowdOf, moreObstaclesOf, setObstacles, type Obstacle } from '../doors/table';
 import { createRide, rideOf, tetherOf, type Ride } from './rider';
 import { createRouter } from './route';
 import type { Track } from './track';
@@ -145,6 +145,9 @@ function by(n: number, m: Mat4Like, from: Float32Array, into: Float32Array): voi
     }
   }
 }
+
+/** For other troupes drawn piece by piece (the data center's protest, src/life/datacenter): the same placing. */
+export { place as placePieces, by as piecesBy };
 
 /**
  * A rider's legs astride the horse: each leg (pieces 1 and 2) turned out about its hip by `angle`, so the
@@ -335,6 +338,9 @@ export default defineSystem<State>({
         state.obstacles.push({ x: g.ride.x, z: g.ride.z, y: g.ride.y }, { x: g.ride.x + hx, z: g.ride.z + hz, y: g.ride.y }, { x: g.ride.x - hx, z: g.ride.z - hz, y: g.ride.y });
       }
     }
+    // Others standing about in the open (a protest at a data center) are in the residents' way as well.
+    const more = moreObstaclesOf(ctx.stage);
+    if (more && more.size > 0) for (const add of more.values()) add(state.obstacles);
     const tick = Math.floor(signals.time.seconds * PERSON.drawRate);
     // (Every frame while a soldier is in the air: mischief.)
     if (tick === state.tick && !state.fresh && !state.list.some((g) => g.troop?.soldiers.some((_, i) => crittersOf(ctx.stage).get(`${g.key}-soldier${i}`)?.body) || crittersOf(ctx.stage).get(`${g.key}-horse`)?.body || crittersOf(ctx.stage).get(`${g.key}-rider`)?.body)) return;

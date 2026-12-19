@@ -42,6 +42,13 @@ import yardScn from '../../scenarios/life/L75.shipyard.scenario';
 const town = (s: Scenario): { seed: number; ground?: (t: TerrainBuilder) => void; build(b: TownBuilder): void } => ({ seed: s.seed + 7000, ...(typeof s.terrain === 'function' ? { ground: s.terrain } : {}), build: s.build });
 
 
+/** A data center on a small square with houses about: the protest's and the robot's pictures. */
+const dataCenterStreet = (b: TownBuilder): void => {
+  b.fill('marble', 19, 18, 21, 20, { floors: 6 });
+  b.plaza(17, 21, 23, 23);
+  b.house(16, 22, { color: 3 }).house(24, 21, { color: 2, floors: 2 }).house(24, 23, { color: 5 });
+};
+
 /** Seconds of life before the wedding's picture is taken: the couple on the doorstep in a shower of petals, the guard of honour either side, the doves going up (timed in a test run of its recipe). */
 const WEDDING_GUIDE_AT = 96;
 /** Seconds of life before the shipyard's picture: the ribs up and the planks climbing them (keel 30 s, frames 60, from 8 s in). */
@@ -132,8 +139,8 @@ export interface GuideEntry {
     season?: string;
     weather?: string;
     time?: 'day' | 'dusk' | 'night';
-    /** Something set off for the picture `at` seconds in: a raid summoned off `where` (x, _, z), a fire lit in the block at `where` (x, level, z), a scuffle provoked. */
-    start?: { what: 'raid' | 'fire' | 'scuffle'; at?: number; where?: readonly [number, number, number] };
+    /** Something set off for the picture `at` seconds in: a raid summoned off `where` (x, _, z), a fire lit in the block at `where` (x, level, z), a scuffle provoked, a data center protest told to chant (dc-chant) or its robot sent out (dc-robot). */
+    start?: { what: 'raid' | 'fire' | 'scuffle' | 'dc-chant' | 'dc-robot'; at?: number; where?: readonly [number, number, number] };
   };
   /** Frame only these columns (inclusive), `top` levels high, instead of the whole recipe. */
   frame?: readonly [x0: number, z0: number, x1: number, z1: number, top: number];
@@ -737,6 +744,21 @@ const LISTED: readonly GuideEntry[] = [
       b.stack('marble', 20, 20, { floors: 4 });
     },
     view: FRONT,
+  },
+  {
+    id: 'data-center',
+    group: 'stone',
+    name: 'Data center',
+    how: 'Build marble of one colour on nine or more squares that join, in any shape, every one stacked exactly six blocks high. Leave clear ground along one wall for its door, and for the townspeople who object.',
+    proof: { role: 'data-center' },
+    seed: 7313,
+    build(b) {
+      b.fill('marble', 19, 18, 21, 20, { floors: 6 });
+    },
+    // Not only squares: a slab two by five, and an L of ten.
+    also: [{ build: (b) => void b.fill('marble', 18, 19, 22, 20, { floors: 6 }) }, { build: (b) => void b.fill('marble', 18, 18, 21, 19, { floors: 6 }).fill('marble', 18, 20, 18, 21, { floors: 6 }) }],
+    view: { yaw: 28, pitch: 28 },
+    pad: 1.3,
   },
   {
     id: 'podium',
@@ -1875,6 +1897,34 @@ const LISTED: readonly GuideEntry[] = [
     pad: 0.2,
     life: { settle: 12, residents: true, start: { what: 'scuffle', at: 8 } },
     frame: [16, 18, 24, 23, 2],
+  },
+  {
+    id: 'data-center-protest',
+    group: 'every-day',
+    name: 'The protest',
+    when: 'All day, outside any data center with clear ground at its door',
+    how: 'Build a data center and leave clear ground in front of its service door: townspeople turn up with placards, march round in a loop, stop to chant and throw tomatoes at the wall. Now and then somebody throws a bottle and the door is blown in; the town rebuilds it.',
+    proof: { actor: { rule: 'L76.data-center', type: 'data-center' } },
+    seed: 7313,
+    build: dataCenterStreet,
+    view: { yaw: 25, pitch: 26 },
+    pad: 0.2,
+    life: { settle: 7.3, residents: true, start: { what: 'dc-chant', at: 4 } },
+    frame: [19, 20, 21, 22, 1],
+  },
+  {
+    id: 'security-robot',
+    group: 'every-day',
+    name: 'The security robot',
+    when: 'Now and then, while a protest is on',
+    how: 'A lamp flashes over the door, the shutter rolls up and a little robot rolls out. It looks the crowd over, ticks the box that says it is not a robot, and zaps one of them, who gets up sooty and dazed a moment later.',
+    proof: { actor: { rule: 'L76.data-center', type: 'data-center' } },
+    seed: 7313,
+    build: dataCenterStreet,
+    view: { yaw: 52, pitch: 24 },
+    pad: 0.2,
+    life: { settle: 9.7, residents: true, start: { what: 'dc-robot', at: 2 } },
+    frame: [19, 20, 21, 22, 1],
   },
   {
     id: 'lamplighter',

@@ -16,8 +16,15 @@ export function lifeLow(): boolean {
   return low;
 }
 
+let pinned: boolean | null = null;
+/** The picture tools (the Almanac's stills are drawn on a page 180 px wide): say outright whether this is a phone; null, as the page's size says. */
+export function pinPhoneSized(phone: boolean | null): void {
+  pinned = phone;
+}
+
 /** True on a phone-sized viewport (the crowd's test). */
 export function phoneSized(): boolean {
+  if (pinned !== null) return pinned;
   const g = globalThis as { innerWidth?: number; innerHeight?: number };
   return typeof g.innerWidth === 'number' && typeof g.innerHeight === 'number' && Math.min(g.innerWidth, g.innerHeight) < 600;
 }

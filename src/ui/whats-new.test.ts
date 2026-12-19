@@ -1,8 +1,9 @@
-// "What's new in 1.1": who sees it (every player, once), and the list's data.
+// "What's new" (1.2): who sees it (every player, once), and the list's data.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { ENTRIES } from '@/guide/entries';
 import { RETURNING_KEYS, shownItems, WHATS_NEW, WHATS_NEW_KEY, whatsNewDue, type WhatsNewItem } from './whats-new';
 
 const store = (entries: Record<string, string>) => ({ getItem: (k: string) => entries[k] ?? null });
@@ -17,8 +18,10 @@ describe('who sees it', () => {
   });
 
   test('seen this version: nothing; seen an earlier one: shown again for the new one', () => {
-    expect(whatsNewDue(store({ 'lc:welcomed': '1', [WHATS_NEW_KEY]: '1.1' }))).toBe('none');
-    expect(whatsNewDue(store({ 'lc:welcomed': '1', [WHATS_NEW_KEY]: '1.1' }), '1.2')).toBe('show');
+    expect(whatsNewDue(store({ 'lc:welcomed': '1', [WHATS_NEW_KEY]: '1.2' }))).toBe('none');
+    // Whoever saw 1.1's card sees 1.2's.
+    expect(whatsNewDue(store({ 'lc:welcomed': '1', [WHATS_NEW_KEY]: '1.1' }))).toBe('show');
+    expect(whatsNewDue(store({ 'lc:welcomed': '1', [WHATS_NEW_KEY]: '1.2' }), '1.3')).toBe('show');
   });
 
   test('no storage, or storage that throws: nothing (it could not be remembered)', () => {
@@ -41,8 +44,10 @@ describe('who sees it', () => {
 describe('the list', () => {
   const ready = WHATS_NEW.filter((i) => i.ready);
 
-  test('1.1: posting from the sky first, then the new buildings and the new Almanac entries', () => {
-    expect(ready.map((i) => i.id)).toEqual(['fly-post', 'new-pieces', 'new-almanac']);
+  test('1.2: one item, the data center, whose Try it opens its page of the Almanac', () => {
+    expect(ready.map((i) => i.id)).toEqual(['data-center']);
+    const entries = new Set(ENTRIES.map((e) => e.id));
+    for (const item of ready) expect(item.try?.kind === 'almanac' && entries.has(item.try.entry), item.id).toBe(true);
   });
 
   test('every item on the card has a title, a line, its picture in public/whatsnew and a Try it', () => {

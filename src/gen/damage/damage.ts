@@ -34,7 +34,7 @@ import type { ShapePlan, Structure } from '@/resolve/plan';
 import { DAMAGE_COLORS, RUIN, rgb } from '@/style/damage';
 import { PALETTE } from '@/style/palette';
 import { afloatTopple, chunkMatrix, debrisOf, restMatrix, WATER_Y, type Chunk } from './debris';
-import { ashFloor, beam, crackShape, fallenBeams, groundColour, heap, raftersOn, scorchRing, sootShape, studsOn } from './extras';
+import { ashFloor, beam, crackShape, fallenBeams, FIRE_MOUTH, groundColour, heap, raftersOn, scorchRing, sootShape, studsOn } from './extras';
 import { cutField, profileOf, STONE_KINDS, type Column, type Plane, type Profile } from './field';
 import { area, backOf, bounds, centroid, clip, clonePoly, normalOf, polysOf as polysOfMesh, Soup, tint, transformPoly, vert, type Poly, type Vert } from './poly';
 import { scaffold } from './scaffold';
@@ -655,13 +655,14 @@ function buildingDamage(intact: MeshData, prof: Profile, rubble = true): MeshDat
   const decals: Poly[] = [];
   const features = plan.featuresByStructure.get(s.id) ?? [];
   for (const f of features) {
-    if ((f.type !== 'window' && f.type !== 'door') || f.cell === undefined || f.dir === undefined) continue;
+    const mouth = FIRE_MOUTH[f.type];
+    if (!mouth || f.cell === undefined || f.dir === undefined) continue;
     const x = keyX(f.cell), y = keyY(f.cell), z = keyZ(f.cell);
     const col = prof.columns.get(prof.colKey(x, z));
     if (!col || col.cause !== 'fire' || col.stage < 1 || (col.mending && col.phases.paint >= 0.5)) continue;
     const [dx, dz] = DIR4[f.dir]!;
     const px = x + 0.5 + dx * 0.5, pz = z + 0.5 + dz * 0.5;
-    const top = y * CELL_H + (f.type === 'door' ? 0.5 : 0.62);
+    const top = y * CELL_H + (mouth === 'door' ? 0.5 : 0.62);
     let face: Face | null = null;
     for (const fc of faces) {
       if (fc.nx * dx + fc.nz * dz < 0.9) continue;

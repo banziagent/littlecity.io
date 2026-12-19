@@ -208,6 +208,33 @@ describe('blast', () => {
   });
 });
 
+describe('accelerant (a thrown bottle of spirits)', () => {
+  test('burns fiercely even on stone, lights nothing beside it, dies down by itself and leaves only soot', () => {
+    const sim = town((b) => {
+      b.stack('marble', 10, 10, { floors: 2 });
+      b.house(11, 10, { floors: 2, color: 2 }); // touching, downwind: an ordinary fire this fierce would take it
+    });
+    expect(sim.engine.ignite(key(10, 1, 10), 8)).toBe(true);
+    sim.run(4);
+    expect(sim.engine.burning()).toHaveLength(1);
+    expect(sim.engine.burning()[0]!.intensity).toBeGreaterThan(0.8);
+    sim.run(40);
+    expect(sim.engine.busy).toBe(false);
+    expect(sim.stage(10, 1, 10)).toBe(1);
+    expect(ruinCause(sim.world.blocks.get(key(10, 1, 10))!.ruin)).toBe('fire');
+    expect(sim.stage(10, 2, 10)).toBe(0);
+    expect(sim.stage(11, 1, 10)).toBe(0);
+    expect(sim.stage(11, 2, 10)).toBe(0);
+  });
+
+  test('without it, stone only smoulders as before', () => {
+    const sim = town((b) => b.stack('marble', 10, 10, { floors: 2 }));
+    expect(sim.engine.ignite(key(10, 1, 10))).toBe(true);
+    sim.run(4);
+    expect(sim.engine.burning()[0]!.intensity).toBeLessThan(0.4);
+  });
+});
+
 describe('knocks and repairs', () => {
   test('a knock is a stage; a repair puts the scaffolding up, then mends a stage at a time, then clears', () => {
     const sim = town((b) => b.house(10, 10, { color: 4 }));

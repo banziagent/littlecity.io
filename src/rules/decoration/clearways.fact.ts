@@ -17,11 +17,13 @@
 //   where a trail meets a  the edge of the floor cell it arrives on
 //   floor
 //   a retaining wall (U07) the edge it stands on and both corners beside it
+//   a data center's        every slot of the cells in front of its service door (R-M13):
+//   forecourt              the protest's ground and the robot's (L76)
 //
 // Reads the finished shape plan (features), so it serves dressing-stage
 // rules only.
 
-import { above, DIR4_NAMES, edgeCells, neighbor, NO_CELL, opposite, type CellKey, type Dir4 } from '@/core/grid';
+import { above, DIR4_NAMES, edgeCells, neighbor, NO_CELL, opposite, turn, type CellKey, type Dir4 } from '@/core/grid';
 import { slot } from '@/resolve/engine/api';
 import { defineFact, type Facts } from '@/resolve/facts/api';
 import { DIRS, standable } from '@/resolve/facts/lib';
@@ -113,6 +115,22 @@ export const clearways = defineFact<Clearways>('clearways', (f) => {
         const side = opposite(ft.dir as Dir4);
         block(front, 'c', edgePos(side), ...cornersOn(side), edgePos(ft.dir as Dir4));
         note(doorFronts, front, side);
+        break;
+      }
+      case 'server-bay': {
+        // A data center's forecourt (R-M13): where its protest marches and its robot rolls out (L76,
+        // src/life/datacenter). No bench in the doorway, no flagpole in the loop: the whole of it stays bare.
+        if (ft.cell === undefined || ft.dir === undefined) break;
+        const d = ft.dir as Dir4;
+        const p = (ft.params ?? {}) as { left?: number; right?: number; deep?: number };
+        const front = neighbor(ft.cell, d);
+        for (let i = -Math.min(2, Number(p.left ?? 0)); i <= Math.min(2, Number(p.right ?? 0)); i++) {
+          let c = front;
+          for (let k = 0; k < Math.abs(i) && c !== NO_CELL; k++) c = neighbor(c, turn(d, i < 0 ? 1 : -1));
+          if (c === NO_CELL) continue;
+          block(c, ...POSITIONS);
+          if (p.deep) block(neighbor(c, d), ...POSITIONS);
+        }
         break;
       }
       case 'trail': {
